@@ -682,7 +682,7 @@ national_insurance  0.000000e+00 7.120972e+07 7.120972e+07
     regions: {
       title: 'Regional analysis and budget windows live in the same workflow',
       body: isUS
-        ? `filter_variable and filter_variable_eq slice any Aggregate or ChangeAggregate by a household variable, such as state_code on the national file in the example below. policyengine.py's region registry gives state and congressional district analyses Microcosm's local-area file instead: pe.us.model.get_region("state/ca") returns that file as the region's dataset_path, with a scoping_strategy that keeps California's households, and a Simulation given a scoping_strategy applies it before it runs. Budget scoring typically runs over a 10-year window to match CBO and JCT conventions; use ChangeAggregate inside a year loop.`
+        ? `filter_variable and filter_variable_eq slice any Aggregate or ChangeAggregate by a household variable, such as state_code on the national file in the example below. policyengine.py's region registry gives state and congressional district analyses Microcosm's local-area file instead: pe.us.model.get_region("state/ca") returns that file as the region's dataset_path, with a scoping_strategy that keeps California's households, and a Simulation given a scoping_strategy applies it before it runs. For a change over several years, run a ChangeAggregate for each year in a loop, as the ten-year example below does for household net income.`
         : 'In v4, regional breakdowns are just filter_variable + filter_variable_eq on any Aggregate or ChangeAggregate. region is an Enum variable on every UK household. The packaged enhanced FRS is uprated through 2030, matching the OBR five-year forecast horizon.',
       blocks: [
         {
@@ -692,7 +692,7 @@ national_insurance  0.000000e+00 7.120972e+07 7.120972e+07
           output: isUS ? US_OUTPUTS['regions.regional'] : 'London universal credit: £13.5bn',
         },
         {
-          title: isUS ? '10-year budget window with CAGR' : 'Five-year OBR-style window with CAGR',
+          title: isUS ? '10-year change in household net income, with CAGR' : 'Five-year OBR-style window with CAGR',
           language: 'python',
           code: getPolicyengineTimeSeriesExample(country),
           output: isUS
@@ -731,7 +731,7 @@ CAGR: 2.68%`,
     bundle: {
       title: 'Pin the bundle and save it next to every output',
       body: isUS
-        ? 'The user-facing reproducibility boundary in policyengine.py is the certified runtime bundle. It pins a policyengine.py version to an exact country-model version and an exact certified data artifact. Importing policyengine compares the installed policyengine-us with the version the bundle pins and warns when they differ: calculations then run on the installed version, and policyengine.py no longer guarantees that the data suits it. So pin policyengine in requirements, and write simulation.release_bundle to disk alongside the results you publish.'
+        ? 'The user-facing reproducibility boundary in policyengine.py is the certified runtime bundle. It pins a policyengine.py version to an exact country-model version and an exact certified data artifact. Importing policyengine compares the installed policyengine-us with the version the bundle pins and warns when they differ, then certifies the installed version against the data. If that certification passes, calculations run on the installed version without a guarantee that the data suits it; if it fails, the import raises an error. So pin policyengine in requirements, and write simulation.release_bundle to disk alongside the results you publish.'
         : 'The user-facing reproducibility boundary in policyengine.py is the certified runtime bundle. It pins a policyengine.py version to an exact country-model version AND an exact certified data artifact. v4 adds a hard certification check at import time: the installed country package must match the bundled manifest. The practical workflow: pin policyengine in requirements, and write simulation.release_bundle to disk alongside the results you publish.',
       blocks: [
         {
@@ -751,7 +751,7 @@ dataset: ./data/enhanced_frs_2023_24_year_2026.h5`,
     manifests: {
       title: 'Two manifest layers: data build and certified runtime',
       body: isUS
-        ? "policyengine.py keeps two records. Microcosm publishes a data release manifest with each release: it pins each of the release's files by revision and sha256 and records the build, including the policyengine-us version the build ran with. policyengine.py's certification derives the country manifest that policyengine.py ships from that data release manifest, and the shipped manifest records which model and data pair policyengine.py supports together. On import, policyengine.py fetches the data release manifest and certifies the installed policyengine-us against it. The pair passes when the build ran with the installed version, when the installed package's data build fingerprint matches the build's, when the publisher's compatibility claim covers the installed version, or when policyengine.py's automated qualification tested that exact pair; otherwise the import raises an error. If the fetch fails, policyengine.py falls back to the certification it ships."
+        ? "policyengine.py keeps two records. Microcosm publishes a data release manifest with each release: it pins each of the release's files by revision and sha256 and records the build, including the policyengine-us version the build ran with. policyengine.py's certification derives the country manifest that policyengine.py ships from that data release manifest, and the shipped manifest records which model and data pair policyengine.py supports together. On import, policyengine.py fetches the data release manifest and certifies the installed policyengine-us against it. The pair passes when the build ran with the installed version, when the installed package's data build fingerprint matches the build's, when the publisher's compatibility claim covers the installed version, or when policyengine.py's automated qualification tested that exact pair; otherwise the import raises an error. A certificate from a tested exact pair holds only for the model, policyengine-core version and data build that qualification tested. If the fetch fails, policyengine.py uses the certification it ships when that certification covers the installed policyengine-us; otherwise the import continues with the data marked unverified."
         : 'policyengine.py separates two responsibilities. The data build manifest is owned by the country *-data repo and records how the artifact bytes were produced (raw inputs, calibration targets, model version used in the build). The certified runtime bundle is owned by policyengine.py and records which model + data pair are supported together at runtime. The certification check is explicit: a model version may reuse an existing data artifact only if its data_build_fingerprint matches the one the data was built against. Mismatches are a hard failure, not a warning.',
       blocks: [
         {
@@ -968,7 +968,11 @@ wrote simulation TRO`,
         <SectionHeader
           eyebrow="Reproducibility"
           title="Pin, verify, export"
-          subtitle="A policyengine.py release pins a country model to an exact certified data artifact and refuses to mix a model with data it was not certified against. Pin the bundle in requirements, verify the two manifest layers, and emit a TRACE TRO for citations."
+          subtitle={
+            isUS
+              ? 'A policyengine.py release pins a country model to an exact certified data artifact and checks on import that the installed model is certified for that data. Pin the bundle in requirements, verify the two manifest layers, and emit a TRACE TRO for citations.'
+              : 'A policyengine.py release pins a country model to an exact certified data artifact and refuses to mix a model with data it was not certified against. Pin the bundle in requirements, verify the two manifest layers, and emit a TRACE TRO for citations.'
+          }
         />
         <div className="mx-auto max-w-6xl">
           <TopicSection

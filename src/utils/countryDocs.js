@@ -1192,7 +1192,7 @@ export function getPolicyengineTimeSeriesExample(country) {
 from policyengine.core import Simulation
 from policyengine.outputs import ChangeAggregate, ChangeAggregateType
 
-# Ten-year budget window (the scoring convention used by CBO and JCT).
+# Ten years of the change in total household net income.
 years = list(range(2026, 2036))
 # One dataset per year, all built from the release's default US dataset.
 datasets = pe.us.ensure_datasets(years=years, data_folder="./data")
@@ -1210,22 +1210,22 @@ for dataset in datasets.values():
     baseline.ensure()
     reformed.ensure()
 
-    budget = ChangeAggregate(
+    income_change = ChangeAggregate(
         baseline_simulation=baseline,
         reform_simulation=reformed,
         variable="household_net_income",
         aggregate_type=ChangeAggregateType.SUM,
     )
-    budget.run()
-    change = budget.result / 1e9
+    income_change.run()
+    change = income_change.result / 1e9
     annual_changes.append((year, change))
     print(f"{year}: \${change:,.1f}B")
 
-budget_total = sum(change for _, change in annual_changes)
+total_change = sum(change for _, change in annual_changes)
 first = annual_changes[0][1]
 last = annual_changes[-1][1]
 cagr = (last / first) ** (1 / (len(years) - 1)) - 1
-print(f"{len(years)}-year total: \${budget_total:,.1f}B")
+print(f"{len(years)}-year total: \${total_change:,.1f}B")
 print(f"CAGR: {cagr:.2%}")`;
   }
 
@@ -1893,6 +1893,24 @@ dataset = datasets["enhanced_frs_2023_24_2026"]`;
     ? '{"gov.irs.deductions.standard.amount.SINGLE": 30950}'
     : '{"gov.hmrc.income_tax.allowances.personal_allowance.amount": 15000}';
   const equivalised = isUS ? 'equivalized' : 'equivalised';
+  // Each bar is the household-weighted mean change within one decile, so
+  // the bars' plain average is not the mean change across households.
+  const titleBlock = isUS
+    ? `# Each bar is the household-weighted mean change within its decile, so
+# averaging the bars would not give the mean change across all households.
+title = "Mean change in household net income by income decile"
+`
+    : `# Title mirrors the app-v2 phrasing.
+mean_change = df["absolute_change"].mean()
+if mean_change == 0:
+    title = "This reform would have no effect on the net income of households on average"
+else:
+    direction = "increase" if mean_change > 0 else "decrease"
+    title = (
+        f"This reform would {direction} the net income of households by "
+        f"{SYMBOL}{abs(mean_change):,.0f} on average"
+    )
+`;
 
   return `import plotly.graph_objects as go
 import policyengine as pe
@@ -1927,17 +1945,7 @@ SYMBOL = "${symbol}"
 bar_colors = [PRIMARY if v >= 0 else GRAY for v in df["absolute_change"]]
 bar_labels = [f"{SYMBOL}{v:,.0f}" for v in df["absolute_change"]]
 
-# Title mirrors the app-v2 phrasing.
-mean_change = df["absolute_change"].mean()
-if mean_change == 0:
-    title = "This reform would have no effect on the net income of households on average"
-else:
-    direction = "increase" if mean_change > 0 else "decrease"
-    title = (
-        f"This reform would {direction} the net income of households by "
-        f"{SYMBOL}{abs(mean_change):,.0f} on average"
-    )
-
+${titleBlock}
 fig = go.Figure(
     go.Bar(
         x=df["decile"].astype(str),
@@ -2021,8 +2029,8 @@ export function getPolicyengineManifestExample(country) {
 #      together at runtime. This is the user-facing reproducibility boundary.
 #
 # policyengine.py ships a bundled country manifest for each supported release.
-# get_release_manifest() returns the certified runtime bundle; the data release
-# manifest is fetched separately (from Hugging Face) via get_data_release_manifest.
+# get_release_manifest() returns the certified runtime bundle, and
+# get_data_release_manifest() downloads the data release manifest.
 from policyengine.provenance.manifest import (
     DataReleaseManifestUnavailableError,
     get_data_release_manifest,
@@ -2111,6 +2119,25 @@ export function getPolicyengineSimulationTroExample(country) {
     cid === 'us'
       ? '"6.20.3/src/policyengine/data/bundle/us.trace.tro.jsonld"'
       : `"v4.0.0/src/policyengine/data/release_manifests/${cid}.trace.tro.jsonld"`;
+  // The US loads the bundle TRO shipped in the package: its bytes are the
+  // file at bundle_tro_url, so a verifier who fetches that URL gets the hash
+  // this TRO records.
+  const loadBundleTro =
+    cid === 'us'
+      ? `# Load the bundle TRO shipped with the release (${shippedTroPath}).
+# Its bytes are the file at bundle_tro_url below, so a verifier who fetches
+# that URL gets the hash this TRO records. A TRO you generate yourself hashes
+# differently; pass bundle_tro_location for it instead of bundle_tro_url.
+from importlib.resources import files
+
+bundle_tro = json.loads(
+    files("policyengine").joinpath("data/bundle/${cid}.trace.tro.jsonld").read_text()
+)
+`
+      : `# Load a bundle TRO you generated earlier (or the one shipped with the
+# release at ${shippedTroPath}).
+bundle_tro = json.loads(Path("${cid}.trace.tro.jsonld").read_text())
+`;
   return `# Per-simulation TRO: chain a bundle TRO to the reform and the results
 # payload for the run. The composition pins three artifacts by sha256:
 #   - bundle TRO (hashed, plus a canonical bundle_tro_url anchor)
@@ -2127,10 +2154,7 @@ from policyengine.provenance.trace import (
     serialize_trace_tro,
 )
 
-# Load a bundle TRO you generated earlier (or the one shipped with the
-# release at ${shippedTroPath}).
-bundle_tro = json.loads(Path("${cid}.trace.tro.jsonld").read_text())
-
+${loadBundleTro}
 reference = extract_bundle_tro_reference(bundle_tro)
 print("bundle fingerprint:", reference["fingerprint"][:16], "...")
 print("policyengine version:", reference["policyengine_version"])
