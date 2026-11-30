@@ -12,9 +12,12 @@ import subprocess
 from urllib.parse import unquote, urljoin, urlsplit
 
 ORIGIN = "https://export.invalid"
+PUBLIC_ORIGIN = "https://www.policyengine.org"
+VERCEL_INSIGHTS = "/_vercel/insights/script.js"
 CSS_STRING = r"""(?:"(?:\\.|[^"\\])*"|'(?:\\.|[^'\\])*')"""
 CSS_TOKEN = re.compile(
-    rf"""/\*.*?\*/|{CSS_STRING}|(?<![\w-])url\(\s*({CSS_STRING}|(?:\\.|[^\s"'()\\])*)\s*\)""",
+    rf"""(?<![\w-])url\(\s*({CSS_STRING}|(?:\\.|[^\s"'()\\])*)\s*\)"""
+    rf"""|@import(?:\s|/\*.*?\*/)+({CSS_STRING})|/\*.*?\*/|{CSS_STRING}""",
     re.I | re.S,
 )
 ROUTE_PARAM = re.compile(r":(\w+)(\*)?")
@@ -31,7 +34,8 @@ def css_escape(match):
 
 def css_urls(css):
     for match in CSS_TOKEN.finditer(css):
-        if (value := match[1]) is not None:
+        value = match[1] if match[1] is not None else match[2]
+        if value is not None:
             if value.startswith(('"', "'")):
                 value = value[1:-1]
             yield re.sub(r"\\(?:([0-9a-fA-F]{1,6})\s?|(\r\n|.))", css_escape, value, flags=re.S)
@@ -53,8 +57,9 @@ class Page(HTMLParser):
         super().__init__()
         self.ids = Counter()
         self.refs = set()
-        self.canonical = None
+        self.canonicals = []
         self.base = None
+        self.refresh = None
         self.in_style = False
         self.feed(html)
 
@@ -65,12 +70,15 @@ class Page(HTMLParser):
         if tag == "base" and self.base is None:
             self.base = attrs.get("href")
         if tag == "link" and attrs.get("rel") == "canonical":
-            self.canonical = attrs.get("href")
+            self.canonicals.append(attrs.get("href"))
         if tag == "meta" and attrs.get("property") == "og:url" and attrs.get("content"):
             self.refs.add(("meta[og:url]", attrs["content"]))
         if tag == "meta" and attrs.get("http-equiv", "").lower() == "refresh":
-            if match := re.search(r";\s*url=(.*)", attrs.get("content", ""), re.I):
-                self.refs.add(("meta[refresh]", match[1].strip().strip("'\x22")))
+            if match := re.fullmatch(r"\s*(\d+)\s*;\s*url\s*=(.*)", attrs.get("content", ""), re.I):
+                target = match[2].strip().strip("'\x22")
+                self.refs.add(("meta[refresh]", target))
+                if int(match[1]) == 0:
+                    self.refresh = target
         self.in_style |= tag == "style"
         for name in ("href", "xlink:href", "src", "srcset", "imagesrcset", "style"):
             if attrs.get(name) is None:
@@ -90,7 +98,7 @@ class Page(HTMLParser):
 
     def handle_data(self, data):
         if self.in_style:
-            self.refs.update(("style url()", url) for url in css_urls(data))
+            self.refs.update(("style CSS", url) for url in css_urls(data))
 
 
 def route_rule(rule):
@@ -145,8 +153,15 @@ def main():
     parser.add_argument("--out", type=Path, default=Path("out"))
     parser.add_argument("--config", type=Path, default=Path("vercel.json"))
     parser.add_argument("--external", action="store_true", help="send HEAD requests")
+    parser.add_argument("--vercel-origin", help="verify the hosted Insights script at this origin")
     parser.add_argument("urls", nargs="*", help="additional paths to check after hydration")
     args = parser.parse_args()
+    if args.vercel_origin:
+        origin = urlsplit(args.vercel_origin)
+        if (origin.scheme not in {"http", "https"} or not origin.hostname
+                or origin.username is not None or origin.path not in {"", "/"}
+                or origin.query or origin.fragment):
+            parser.error("--vercel-origin must be an HTTP(S) origin without credentials")
     out = args.out.resolve()
     config = json.loads(args.config.read_text())
     redirects, rewrites = ([route_rule(rule) for rule in config.get(key, [])]
@@ -156,13 +171,19 @@ def main():
         "import {SUPPORTED_COUNTRY_IDS} from './src/utils/countryDocs.js';"
         "console.log(JSON.stringify(SUPPORTED_COUNTRY_IDS));",
     ], text=True))
-    expected = {out / "index.html"} | {
-        out / country / suffix / "index.html"
-        for country in countries for suffix in ("", "api", "api/terms", "python")
+    expected_canonicals = {
+        out / country / suffix / "index.html": f"{PUBLIC_ORIGIN}/{country}/{canonical_suffix}"
+        for country in countries
+        for suffix, canonical_suffix in (
+            ("", "api/"), ("api", "api/"), ("api/terms", "api/terms/"), ("python", "python")
+        )
     }
+    expected = {out / "index.html", *expected_canonicals}
+    expected_refreshes = {out / country / "index.html": f"/{country}/api/" for country in countries}
     pages = {file: Page(file.read_text()) for file in sorted(out.rglob("*.html"))}
     problems = {f"Missing page: {file.relative_to(out)}" for file in expected - pages.keys()}
     externals, unchecked_schemes = set(), set()
+    insights_refs = set()
     fragments = 0
     checked_styles = set()
 
@@ -181,7 +202,10 @@ def main():
         file = export_file(out, path)
         label = f"{source} {location} {url}"
         if file is None:
-            problems.add(f"Missing target: {label} → {path}")
+            if args.vercel_origin and parsed.path == VERCEL_INSIGHTS and location == "script[src]":
+                insights_refs.add(label)
+            else:
+                problems.add(f"Missing target: {label} → {path}")
         elif parsed.fragment and file in pages:
             fragments += 1
             if unquote(parsed.fragment) not in pages[file].ids:
@@ -190,15 +214,20 @@ def main():
             checked_styles.add((source, target))
             for css_url in css_urls(file.read_text()):
                 css_base = base if css_url.startswith("#") else target
-                check(source, css_base, f"{parsed.path} url()", css_url)
+                check(source, css_base, f"{parsed.path} CSS", css_url)
 
     for file, page in pages.items():
         name = file.relative_to(out).as_posix()
         path = "/" + name.removesuffix("index.html")
         page_url = ORIGIN + path
         base = urljoin(page_url, page.base or "")
+        found_canonicals = ", ".join(str(value) for value in page.canonicals) or "none"
         print(f"Page {path} ({'expected' if file in expected else 'extra'}), "
-              f"canonical {page.canonical or 'none'}")
+              f"canonical {found_canonicals}")
+        if (canonical := expected_canonicals.get(file)) and page.canonicals != [canonical]:
+            problems.add(f"Invalid canonical: {path} expected {canonical}, found {found_canonicals}")
+        if (refresh := expected_refreshes.get(file)) and page.refresh != refresh:
+            problems.add(f"Invalid refresh: {path} expected immediate redirect to {refresh}")
         for identifier, count in page.ids.items():
             if count > 1:
                 problems.add(f"Duplicate id: {path} #{identifier} ({count} times)")
@@ -207,6 +236,13 @@ def main():
 
     for url in args.urls:
         check("Extra probe", ORIGIN, "URL", url)
+    if insights_refs:
+        url = urljoin(args.vercel_origin, VERCEL_INSIGHTS)
+        status = external_status(url)
+        print(f"Vercel Web Analytics {url} — {status}")
+        if not re.search(r"(?:^| → )2\d\d$", status):
+            problems.update(f"Missing hosted target: {label} → {url} ({status})"
+                            for label in insights_refs)
     for problem in sorted(problems):
         print(problem)
     print(f"{len(expected & pages.keys())}/{len(expected)} expected pages, {len(pages)} HTML files, "

@@ -19,9 +19,6 @@ export async function generateMetadata({ params }) {
   return {
     title: `${country.pythonGuidePackage} documentation`,
     description: `Interactive ${country.label} policy analysis examples with ${country.pythonGuidePackage}.`,
-    alternates: {
-      canonical: `/${country.id}/python`,
-    },
   };
 }
 
@@ -35,6 +32,8 @@ export default async function CountryPythonPage({ params }) {
 
   return (
     <>
+      {/* The public site serves this URL without a trailing slash. */}
+      <link rel="canonical" href={`${country.siteUrl}/python`} />
       <Header country={country} />
       <main>
         <PythonHeroSection country={country} />
