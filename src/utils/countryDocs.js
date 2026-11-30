@@ -1554,8 +1554,8 @@ export function getPolicyengineTraceExample(country) {
   if (country.id === 'us') {
     return `# The policyengine.py wrapper does not expose the computation-log tracer.
 # When you need step-by-step variable provenance (for debugging or teaching),
-# drop to the country model package directly. The household inputs are the
-# same shape you already pass into calculate_household_impact().
+# drop to the country model package directly. Build a situation dictionary
+# for the country package's Simulation.
 from policyengine_us import Simulation
 
 situation = {
