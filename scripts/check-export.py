@@ -135,17 +135,18 @@ def export_file(out, path):
                  if file.is_file() and file.resolve().is_relative_to(out)), None)
 
 
-def external_status(url):
+def head_response(url):
     result = subprocess.run(
         ["curl", "--disable", "--globoff", "--head", "--location", "--silent", "--show-error",
          "--suppress-connect-headers", "--proto", "=http,https", "--proto-redir", "=http,https",
-         "--max-time", "10", "--", url],
+         "--max-time", "10", "--write-out", "%{content_type}\n", "--", url],
         capture_output=True, text=True,
     )
     statuses = re.findall(r"^HTTP/\S+ (\d{3})", result.stdout, re.M)
     if result.returncode and statuses:
         statuses.append("unchecked (incomplete HTTP response chain)")
-    return " → ".join(statuses) or "unchecked (no HTTP response)"
+    content_type = result.stdout.splitlines()[-1].partition(";")[0].strip().lower() if result.stdout else ""
+    return " → ".join(statuses) or "unchecked (no HTTP response)", content_type
 
 
 def main():
@@ -153,7 +154,7 @@ def main():
     parser.add_argument("--out", type=Path, default=Path("out"))
     parser.add_argument("--config", type=Path, default=Path("vercel.json"))
     parser.add_argument("--external", action="store_true", help="send HEAD requests")
-    parser.add_argument("--vercel-origin", help="verify the hosted Insights script at this origin")
+    parser.add_argument("--vercel-origin", help="require Insights on every docs page and verify the hosted script")
     parser.add_argument("urls", nargs="*", help="additional paths to check after hydration")
     args = parser.parse_args()
     if args.vercel_origin:
@@ -166,23 +167,26 @@ def main():
     config = json.loads(args.config.read_text())
     redirects, rewrites = ([route_rule(rule) for rule in config.get(key, [])]
                            for key in ("redirects", "rewrites"))
-    countries = json.loads(subprocess.check_output([
-        "node", "--disable-warning=MODULE_TYPELESS_PACKAGE_JSON", "--input-type=module", "-e",
-        "import {SUPPORTED_COUNTRY_IDS} from './src/utils/countryDocs.js';"
-        "console.log(JSON.stringify(SUPPORTED_COUNTRY_IDS));",
-    ], text=True))
+    # Read the self-contained country definitions as an explicit ES module.
+    country_source = Path("src/utils/countryDocs.js").read_text()
+    countries = json.loads(subprocess.check_output(
+        ["node", "--input-type=module"],
+        input=country_source + "\nconsole.log(JSON.stringify(SUPPORTED_COUNTRY_IDS));",
+        text=True,
+    ))
     expected_canonicals = {
         out / country / suffix / "index.html": f"{PUBLIC_ORIGIN}/{country}/{canonical_suffix}"
         for country in countries
         for suffix, canonical_suffix in (
-            ("", "api/"), ("api", "api/"), ("api/terms", "api/terms/"), ("python", "python")
+            ("", "api"), ("api", "api"), ("api/terms", "api/terms"), ("python", "python")
         )
     }
     expected = {out / "index.html", *expected_canonicals}
     expected_refreshes = {out / country / "index.html": f"/{country}/api/" for country in countries}
     pages = {file: Page(file.read_text()) for file in sorted(out.rglob("*.html"))}
     problems = {f"Missing page: {file.relative_to(out)}" for file in expected - pages.keys()}
-    externals, unchecked_schemes = set(), set()
+    public_docs_paths = {(country, route) for country in countries for route in ("api", "python")}
+    network_urls, unchecked_schemes = {}, set()
     insights_refs = set()
     fragments = 0
     checked_styles = set()
@@ -195,17 +199,25 @@ def main():
             if parsed.scheme not in {"data", "blob"}:
                 unchecked_schemes.add(target)
             return
-        if f"{parsed.scheme}://{parsed.netloc}" != ORIGIN:
-            externals.add(target)
+        origin = f"{parsed.scheme}://{parsed.netloc.lower()}"
+        if origin != ORIGIN:
+            path_prefix = tuple(unquote(parsed.path).strip("/").split("/")[:2])
+            public_docs = origin == PUBLIC_ORIGIN and (
+                path_prefix in public_docs_paths
+                or path_prefix == ("_zones", "household-api-docs")
+            )
+            network_urls[target] = "Public docs" if public_docs else "External"
+            if not public_docs:
+                return
+        if (args.vercel_origin and origin == ORIGIN and parsed.path == VERCEL_INSIGHTS
+                and location == "script[src]"):
+            insights_refs.add(source)
             return
         path = resolve(parsed.path, redirects, rewrites)
         file = export_file(out, path)
         label = f"{source} {location} {url}"
         if file is None:
-            if args.vercel_origin and parsed.path == VERCEL_INSIGHTS and location == "script[src]":
-                insights_refs.add(label)
-            else:
-                problems.add(f"Missing target: {label} → {path}")
+            problems.add(f"Missing target: {label} → {path}")
         elif parsed.fragment and file in pages:
             fragments += 1
             if unquote(parsed.fragment) not in pages[file].ids:
@@ -233,16 +245,20 @@ def main():
                 problems.add(f"Duplicate id: {path} #{identifier} ({count} times)")
         for location, url in sorted(page.refs):
             check(path, page_url if location == "base[href]" else base, location, url)
+        if args.vercel_origin and file in expected and path not in insights_refs:
+            problems.add(f"Missing Vercel Insights script reference: {path}")
 
     for url in args.urls:
         check("Extra probe", ORIGIN, "URL", url)
     if insights_refs:
         url = urljoin(args.vercel_origin, VERCEL_INSIGHTS)
-        status = external_status(url)
-        print(f"Vercel Web Analytics {url} — {status}")
-        if not re.search(r"(?:^| → )2\d\d$", status):
-            problems.update(f"Missing hosted target: {label} → {url} ({status})"
-                            for label in insights_refs)
+        status, content_type = head_response(url)
+        print(f"Vercel Web Analytics {url} — {status} ({content_type or 'unknown content type'})")
+        if not re.search(r"(?:^| → )200$", status) or content_type not in {
+            "application/javascript", "text/javascript"
+        }:
+            problems.update(f"Invalid hosted script: {path} → {url} ({status}, {content_type or 'no content type'})"
+                            for path in insights_refs)
     for problem in sorted(problems):
         print(problem)
     print(f"{len(expected & pages.keys())}/{len(expected)} expected pages, {len(pages)} HTML files, "
@@ -250,11 +266,12 @@ def main():
 
     if args.external:
         with ThreadPoolExecutor(max_workers=4) as pool:
-            for url, status in zip(sorted(externals), pool.map(external_status, sorted(externals))):
-                print(f"External {url} — {status}")
+            urls = sorted(network_urls)
+            for url, (status, _) in zip(urls, pool.map(head_response, urls)):
+                print(f"{network_urls[url]} {url} — {status}")
     else:
-        for url in sorted(externals):
-            print(f"External {url} — unchecked")
+        for url, label in sorted(network_urls.items()):
+            print(f"{label} {url} — unchecked")
     for url in sorted(unchecked_schemes):
         print(f"External {url} — unchecked (non-HTTP)")
     return bool(problems)

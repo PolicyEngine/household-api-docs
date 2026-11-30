@@ -30,9 +30,6 @@ export async function generateMetadata({ params }) {
       title: 'PolicyEngine household API',
       description: `Simulate tax and benefit policy outcomes for ${country.adjective} households using the PolicyEngine REST API.`,
     },
-    alternates: {
-      canonical: country.apiUrl,
-    },
   };
 }
 
@@ -46,6 +43,7 @@ export default async function CountryApiPage({ params }) {
 
   return (
     <>
+      <link rel="canonical" href={country.apiUrl} />
       <Header country={country} />
       <main>
         <HeroSection country={country} />

@@ -30,9 +30,6 @@ export async function generateMetadata({ params }) {
       title: 'PolicyEngine API Terms of Service',
       description: `Terms of service for access to the PolicyEngine API for ${country.adjective} households.`,
     },
-    alternates: {
-      canonical: `${country.apiUrl}/terms`,
-    },
   };
 }
 
@@ -46,6 +43,7 @@ export default async function CountryApiTermsPage({ params }) {
 
   return (
     <>
+      <link rel="canonical" href={`${country.apiUrl}/terms`} />
       <Header country={country} />
       <main className="min-h-[calc(100vh-var(--pe-spacing-header))] bg-gradient-to-b from-primary-50 via-white to-bg-secondary">
         <div className="mx-auto max-w-5xl px-6 py-12 sm:px-8 sm:py-16 lg:px-10">
