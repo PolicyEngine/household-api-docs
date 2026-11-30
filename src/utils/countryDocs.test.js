@@ -35,7 +35,13 @@ function expectHousehold(household, groups, label) {
   const { axes = [], ...entities } = household;
   expect.soft(Object.keys(entities).sort(), label).toEqual(groups);
   const people = Object.keys(entities.people ?? {}).sort();
-  const periods = axes.map(({ period }) => period);
+  const periods = [];
+
+  for (const parallelAxes of axes) {
+    expect(Array.isArray(parallelAxes), label).toBe(true);
+    expect(parallelAxes.length, label).toBeGreaterThan(0);
+    for (const { period } of parallelAxes) periods.push(period);
+  }
 
   for (const [group, instances] of Object.entries(entities)) {
     if (group !== 'people') {
@@ -109,6 +115,8 @@ describe.each(SUPPORTED_COUNTRY_IDS)('%s examples', (id) => {
         inputs = [[country.step3Household]];
       } else if (name === 'getFullExampleTitle') {
         inputs = ['rest', 'docker', 'python'].map((mode) => [country, mode]);
+      } else if (name === 'getApiRecipeExamples') {
+        inputs.push([{ ...country, apiRecipes: [] }]);
       }
 
       for (const args of inputs) {
@@ -147,6 +155,7 @@ describe.each(SUPPORTED_COUNTRY_IDS)('%s examples', (id) => {
     const households = Object.entries(country).filter(([key]) => /(?:Household|Skeleton)$/.test(key));
     for (const { id, code } of docs.getCalculateRequestExamples(country)) {
       const { household } = JSON.parse(code);
+      if (id === 'axes') expect(household.axes.length).toBeGreaterThan(0);
       // The version and policy snippets can use an explicit payload placeholder.
       if (Object.keys(household).length === 1 && household['...'] === 'household payload') continue;
       households.push([id, household]);

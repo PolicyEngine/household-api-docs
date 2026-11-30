@@ -286,7 +286,7 @@ const COUNTRY_DOCS = {
       ['households', 'Physical household (state, housing costs)'],
       ['families', 'Family unit for benefit eligibility'],
       ['tax_units', 'Tax filing unit (determines tax liability)'],
-      ['marital_units', 'Married couple or individual'],
+      ['marital_units', 'Married couple pair'],
       ['spm_units', 'Supplemental Poverty Measure unit'],
     ],
     variableExamples: ['employment_income', 'eitc'],
@@ -2181,13 +2181,15 @@ export function getCalculateRequestExamples(country) {
         household: {
           ...buildEndpointHouseholdExample(country),
           axes: [
-            {
-              name: 'employment_income',
-              period: '2026',
-              min: 0,
-              max: 100000,
-              count: 11,
-            },
+            [
+              {
+                name: 'employment_income',
+                period: '2026',
+                min: 0,
+                max: 100000,
+                count: 11,
+              },
+            ],
           ],
         },
       }),
@@ -2354,15 +2356,17 @@ export function getCalculateResponseExamples(country) {
 }
 
 export function getApiRecipeExamples(country) {
-  const recipes = country.apiRecipes ?? [
-    {
-      id: 'primary-calculation',
-      title: 'Single adult calculation',
-      body: 'One employee requesting a calculation from the documented model version.',
-      request: { household: buildEndpointHouseholdExample(country) },
-      response: buildCalculateSuccessResponse(country),
-    },
-  ];
+  const recipes = country.apiRecipes?.length
+    ? country.apiRecipes
+    : [
+        {
+          id: 'primary-calculation',
+          title: 'Single adult calculation',
+          body: 'One employee requesting a calculation from the documented model version.',
+          request: { household: buildEndpointHouseholdExample(country) },
+          response: buildCalculateSuccessResponse(country),
+        },
+      ];
 
   return recipes.map((recipe) => ({
     ...recipe,
