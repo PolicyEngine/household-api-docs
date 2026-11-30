@@ -70,6 +70,12 @@ const US_FULL_HOUSEHOLD = {
     'my marital unit': {
       members: ['adult1', 'adult2'],
     },
+    child1: {
+      members: ['child1'],
+    },
+    child2: {
+      members: ['child2'],
+    },
   },
   spm_units: {
     'my spm unit': {
@@ -280,7 +286,7 @@ const COUNTRY_DOCS = {
       ['households', 'Physical household (state, housing costs)'],
       ['families', 'Family unit for benefit eligibility'],
       ['tax_units', 'Tax filing unit (determines tax liability)'],
-      ['marital_units', 'Married couple pair'],
+      ['marital_units', 'Married couple or individual'],
       ['spm_units', 'Supplemental Poverty Measure unit'],
     ],
     variableExamples: ['employment_income', 'eitc'],
@@ -318,11 +324,7 @@ const COUNTRY_DOCS = {
           members: ['adult1', 'adult2', 'child1', 'child2'],
         },
       },
-      marital_units: {
-        'my marital unit': {
-          members: ['adult1', 'adult2'],
-        },
-      },
+      marital_units: US_FULL_HOUSEHOLD.marital_units,
       spm_units: {
         'my spm unit': {
           members: ['adult1', 'adult2', 'child1', 'child2'],
@@ -602,53 +604,20 @@ function getPrimaryRequestResult(country) {
 }
 
 function buildEndpointHouseholdExample(country) {
-  const target = getPrimaryRequestResult(country);
-  const stateOrHousingGroup =
-    country.id === 'uk'
-      ? {
-          households: {
-            household_id: {
-              members: ['person_id'],
-              housing_costs: { 2026: 9600 },
-            },
-          },
-        }
-      : {
-          households: {
-            household_id: {
-              members: ['person_id'],
-              state_name: { 2026: 'CA' },
-            },
-          },
-        };
-  const household = {
-    people: {
-      person_id: {
-        age: { 2026: 30 },
-        employment_income: { 2026: country.id === 'uk' ? 30000 : 50000 },
+  const { entityGroup, entityId, variable } = getPrimaryRequestResult(country);
+  const household = country.requestHousehold;
+  const entities = household[entityGroup];
+
+  return {
+    ...household,
+    [entityGroup]: {
+      ...entities,
+      [entityId]: {
+        ...entities[entityId],
+        [variable]: { 2026: null },
       },
     },
-    ...stateOrHousingGroup,
   };
-  const exampleEntityId =
-    target.entityGroup === 'people'
-      ? 'person_id'
-      : target.entityGroup === 'households'
-        ? 'household_id'
-        : 'entity_id';
-  const existingEntity = household[target.entityGroup]?.[exampleEntityId] ?? {
-    members: ['person_id'],
-  };
-
-  household[target.entityGroup] = {
-    ...(household[target.entityGroup] ?? {}),
-    [exampleEntityId]: {
-      ...existingEntity,
-      [target.variable]: { 2026: null },
-    },
-  };
-
-  return household;
 }
 
 function formatJson(value) {
@@ -656,16 +625,11 @@ function formatJson(value) {
 }
 
 function formatPythonObject(value) {
-  return JSON.stringify(value, null, 4);
-}
-
-function formatPythonCalculations(results) {
-  return results
-    .map(
-      ([label, variable]) =>
-        `${variable} = sim.calculate("${variable}", "2026")[0]\nprint(f"${label}: {${variable}:,.2f}")`
-    )
-    .join('\n\n');
+  const pythonLiterals = { null: 'None', true: 'True', false: 'False' };
+  return JSON.stringify(value, null, 4).replace(
+    /"(?:\\.|[^"\\])*"|\b(null|true|false)\b/g,
+    (token, literal) => (literal ? pythonLiterals[literal] : token)
+  );
 }
 
 export function getPythonInstallExample(country) {
@@ -1276,48 +1240,6 @@ print(f"{len(years)}-year total: \u00a3{budget_total:,.1f}bn")
 print(f"CAGR: {cagr:.2%}")`;
 }
 
-export function getPolicyengineHouseholdReleaseBundleExample(country) {
-  if (country.id === 'us') {
-    return `# calculate_household does not expose simulation.release_bundle directly.
-# For a single-household reproducibility record, read the bundled country
-# release manifest - it pins the same model and data versions as any
-# Simulation would.
-import policyengine as pe
-from policyengine.provenance.manifest import get_release_manifest
-
-result = pe.us.calculate_household(
-    people=[{"age": 35, "employment_income": 50000}],
-    tax_unit={"filing_status": "SINGLE"},
-    household={"state_code": "CA"},
-    year=2026,
-)
-
-manifest = get_release_manifest("us")
-print(manifest.bundle_id)
-print(manifest.model_package.version)
-print(f"Net income: \${result.household.household_net_income:,.2f}")`;
-  }
-
-  return `# calculate_household does not expose simulation.release_bundle directly.
-# For a single-household reproducibility record, read the bundled country
-# release manifest - it pins the same model and data versions as any
-# Simulation would.
-import policyengine as pe
-from policyengine.provenance.manifest import get_release_manifest
-
-result = pe.uk.calculate_household(
-    people=[{"age": 35, "employment_income": 30000}],
-    benunit={},
-    household={"region": "LONDON", "rent": 12000},
-    year=2026,
-)
-
-manifest = get_release_manifest("uk")
-print(manifest.bundle_id)
-print(manifest.model_package.version)
-print(f"Net income: \u00a3{result.household.hbai_household_net_income:,.2f}")`;
-}
-
 export function getPolicyengineMicrosimAlignmentExample(country) {
   if (country.id === 'us') {
     return `# Old mental model:
@@ -1834,77 +1756,6 @@ fig.update_layout(
 fig.show()`;
 }
 
-function _unusedPolicyengineVisualizationExampleLegacy(country) {
-  if (country.id === 'us') {
-    return `import plotly.graph_objects as go
-
-# earnings_grid comes from the variation step above: it is a plain pandas
-# DataFrame with one row per employment-income scenario.
-fig = go.Figure()
-fig.add_trace(
-    go.Scatter(
-        x=earnings_grid["employment_income"],
-        y=earnings_grid["household_net_income"],
-        mode="lines",
-        name="Household net income",
-        line=dict(color="#2C6496", width=3),
-    )
-)
-fig.add_trace(
-    go.Scatter(
-        x=earnings_grid["employment_income"],
-        y=earnings_grid["eitc"],
-        mode="lines",
-        name="EITC",
-        line=dict(color="#39C6C0", width=3),
-    )
-)
-fig.update_layout(
-    title="Net income and EITC by employment income",
-    xaxis_title="Employment income",
-    yaxis_title="Amount",
-    xaxis=dict(tickformat="$,.0f"),
-    yaxis=dict(tickformat="$,.0f"),
-    template="plotly_white",
-    hovermode="x unified",
-)
-fig.show()`;
-  }
-
-  return `import plotly.graph_objects as go
-
-# earnings_grid comes from the variation step above.
-fig = go.Figure()
-fig.add_trace(
-    go.Scatter(
-        x=earnings_grid["employment_income"],
-        y=earnings_grid["hbai_household_net_income"],
-        mode="lines",
-        name="Household net income",
-        line=dict(color="#2C6496", width=3),
-    )
-)
-fig.add_trace(
-    go.Scatter(
-        x=earnings_grid["employment_income"],
-        y=earnings_grid["universal_credit"],
-        mode="lines",
-        name="Universal credit",
-        line=dict(color="#39C6C0", width=3),
-    )
-)
-fig.update_layout(
-    title="Net income and UC by employment income",
-    xaxis_title="Employment income",
-    yaxis_title="Amount",
-    xaxis=dict(tickformat="\u00a3,.0f"),
-    yaxis=dict(tickformat="\u00a3,.0f"),
-    template="plotly_white",
-    hovermode="x unified",
-)
-fig.show()`;
-}
-
 export function getPolicyengineMicrosimVisualizationExample(country) {
   const isUS = country.id === 'us';
   const symbol = isUS ? '$' : '£';
@@ -2229,404 +2080,6 @@ export function getTokenResponseExample() {
 }`;
 }
 
-function formatUSQuickstartHousehold() {
-  return `{
-    # People: each person is a named key with input variables keyed by period
-    "people": {
-        "you": {
-            "age": {"2026": 30},
-            "employment_income": {"2026": 50000}
-        }
-    },
-
-    # Household: physical household — holds state, housing costs, etc.
-    "households": {
-        "your household": {
-            "members": ["you"],
-            "state_code": {"2026": "CA"}
-        }
-    },
-
-    # Family: family unit used for benefit eligibility
-    "families": {
-        "your family": {"members": ["you"]}
-    },
-
-    # Tax unit: filing unit that determines tax liability
-    "tax_units": {
-        "your tax unit": {"members": ["you"]}
-    },
-
-    # Marital unit: married couple pair
-    "marital_units": {
-        "your marital unit": {"members": ["you"]}
-    },
-
-    # SPM unit: Supplemental Poverty Measure unit
-    "spm_units": {
-        "your spm unit": {"members": ["you"]}
-    }
-}`;
-}
-
-function formatUKQuickstartHousehold() {
-  return `{
-    # People: each person is a named key with input variables keyed by period
-    "people": {
-        "person": {
-            "age": {"2026": 30},
-            "employment_income": {"2026": 30000}
-        }
-    },
-
-    # Benefit unit: used for means-tested benefits
-    "benunits": {
-        "benunit": {"members": ["person"]}
-    },
-
-    # Household: physical household for housing costs and household-level outputs
-    "households": {
-        "household": {"members": ["person"]}
-    }
-}`;
-}
-
-export function getPythonQuickstartExample(country) {
-  const householdStr = country.id === 'us'
-    ? formatUSQuickstartHousehold()
-    : formatUKQuickstartHousehold();
-
-  return `# Import the Simulation class from the country package
-# Note: install name (${country.pythonPackage}) and import path (${country.pythonImport}) are different
-from ${country.pythonImport} import Simulation
-
-# Create a household situation dictionary
-# This is the core data structure — it defines people and assigns them to entity groups
-household = ${householdStr}
-
-# Create a simulation object with our household situation
-sim = Simulation(situation=household)
-
-# Calculate key variables for a given period
-# calculate() returns a NumPy array — use [0] to get the scalar for a single-entity result
-${formatPythonCalculations(country.quickstartResults)}`;
-}
-
-export function getPythonScenarioExample(country, household, results) {
-  const resultLines = results
-    .map(
-      ([label, variable]) =>
-        `    "${label}": sim.calculate("${variable}", "2026")[0],`
-    )
-    .join('\n');
-
-  return `from ${country.pythonImport} import Simulation
-
-household = ${formatPythonObject(household)}
-
-sim = Simulation(situation=household)
-
-results = {
-${resultLines}
-}
-
-print(results)`;
-}
-
-export function getPythonArrayExample(country) {
-  const resultsVariable = country.requestResults[0][1];
-
-  return `from ${country.pythonImport} import Simulation
-
-household = ${formatPythonObject(country.fullHousehold)}
-
-sim = Simulation(situation=household)
-
-# IMPORTANT: calculate() returns a NumPy array, not a scalar
-# The array length depends on the entity level of the variable:
-#   - Person-level variables: one value per person
-#   - Tax-unit / benefit-unit variables: one value per unit
-#   - Household-level variables: one value per household
-
-# Person-level variable — array length = number of people
-person_level = sim.calculate("${country.variableExamples[0]}", 2026)
-print("Person-level array:", person_level)
-print("Person-level shape:", person_level.shape)
-print("Length:", len(person_level), "(one value per person)")
-
-# Higher-level variable — array length = number of that entity
-result_level = sim.calculate("${resultsVariable}", 2026)
-print("Result-level array:", result_level)
-print("Result-level shape:", result_level.shape)
-
-# .sum() works correctly regardless of entity level
-print("Person total:", person_level.sum())
-print("Result total:", result_level.sum())`;
-}
-
-export function getPythonTraceExample(country) {
-  const traceVariable = country.id === 'us' ? 'ctc_value' : country.fullExampleVariable;
-
-  return `from ${country.pythonImport} import Simulation
-
-household = ${formatPythonObject(country.fullHousehold)}
-
-# Initialize a new simulation for tracing
-sim = Simulation(situation=household)
-
-# Enable trace before calculating — this records the dependency tree
-sim.trace = True
-sim.calculate("${traceVariable}", 2026)
-
-# Print the computation log
-# Indentation = dependency depth (more indented = deeper in calculation tree)
-# Variable names show period and year, e.g. ctc_value<2026, (default)>
-# Values are arrays — array length indicates the entity level
-sim.tracer.print_computation_log(max_depth=4)`;
-}
-
-export function getPythonDataFrameExample(country) {
-  const dataframeVariables =
-    country.id === 'us'
-      ? ['employment_income', 'adjusted_gross_income', 'income_tax', 'ctc_value', 'household_net_income']
-      : ['employment_income', 'income_tax', 'child_benefit', 'household_net_income'];
-
-  const variableList = dataframeVariables.map((variable) => `"${variable}"`).join(',\n    ');
-
-  return `from ${country.pythonImport} import Simulation
-
-household = ${formatPythonObject(country.fullHousehold)}
-
-sim = Simulation(situation=household)
-
-# calculate_dataframe() returns a pandas DataFrame with multiple variables at once
-# Without map_to, it uses the "longest" entity needed (e.g. person if any person variable is included)
-# Use map_to to control the row structure:
-#   map_to="person"    — one row per person, higher-level values repeated
-#   map_to="household" — one row per household, person values summed
-df = sim.calculate_dataframe(
-    [
-    ${variableList}
-    ],
-    period=2026,
-    map_to="household",
-)
-
-print(df)`;
-}
-
-export function getUSPythonParametricReformExample() {
-  return `from policyengine_us import Simulation
-from policyengine_core.reforms import Reform
-
-household = ${formatPythonObject(US_FULL_HOUSEHOLD)}
-
-# Parametric reform: modify existing parameter values
-# Use Reform.from_dict() with parameter paths and date ranges
-# Parameter paths match the tree at policyengine.org/us/model/rules/parameters
-ctc_reform = Reform.from_dict(
-    {
-        # Increase CTC base amount from $2,000 to $3,000
-        "gov.irs.credits.ctc.amount.base[0].amount": {
-            "2026-01-01.2100-12-31": 3000
-        },
-        # Make CTC fully refundable
-        "gov.irs.credits.ctc.refundable.fully_refundable": {
-            "2026-01-01.2100-12-31": True
-        },
-    },
-    country_id="us",
-)
-
-# Compare baseline and reformed simulations
-baseline = Simulation(situation=household)
-reformed = Simulation(situation=household, reform=ctc_reform)
-
-print("Baseline CTC:", baseline.calculate("ctc_value", 2026).sum())
-print("Reformed CTC:", reformed.calculate("ctc_value", 2026).sum())`;
-}
-
-export function getUSPythonStructuralReformExample() {
-  return `from policyengine_core.reforms import Reform
-from policyengine_us.model_api import *
-
-# Structural reform: replace how a variable is calculated
-# Define a new Variable class with the same name as the variable you want to override
-class ctc_value(Variable):
-    value_type = float
-    entity = TaxUnit
-    label = "CTC value"
-    unit = USD
-    definition_period = YEAR
-
-    # The formula method replaces the original calculation logic
-    def formula(tax_unit, period, parameters):
-        ctc = tax_unit("ctc", period)
-        phase_out = tax_unit("ctc_phase_out", period)
-        return max_(0, ctc - phase_out)
-
-# Wrap the variable in a Reform class and use update_variable()
-class reform(Reform):
-    def apply(self):
-        self.update_variable(ctc_value)
-
-# Apply with:
-# Simulation(situation=household, reform=reform())`;
-}
-
-export function getGenericPythonReformPattern(country) {
-  return `from ${country.pythonImport} import Simulation
-
-household = ${formatPythonObject(country.fullHousehold)}
-
-# Parametric reform: pass a dict of parameter path → {date_range: value}
-# Parameter paths match the tree at policyengine.org/${country.id}/model/rules/parameters
-my_reform = {
-    "your.parameter.path": {
-        "2026-01-01.2100-12-31": "NEW_VALUE"
-    }
-}
-
-baseline = Simulation(situation=household)
-reformed = Simulation(situation=household, reform=my_reform)
-
-print("Baseline:", baseline.calculate("${country.fullExampleVariable}", 2026).sum())
-print("Reformed:", reformed.calculate("${country.fullExampleVariable}", 2026).sum())`;
-}
-
-export function getUSMicrosimulationOverviewExample() {
-  return `from policyengine_us import Microsimulation
-
-# Microsimulation uses a weighted dataset of real households, not a single situation
-# The Enhanced CPS is PolicyEngine's primary US microdata source
-ENHANCED_CPS = "hf://policyengine/policyengine-us-data/enhanced_cps_2024.h5"
-
-baseline = Microsimulation(dataset=ENHANCED_CPS)
-
-# calculate() on a Microsimulation works the same way as Simulation
-# but returns arrays representing the full population sample
-ctc = baseline.calculate("ctc_value", period=2026)
-weights = baseline.calculate("household_weight", period=2026)
-
-print("Records:", len(weights))
-# .sum() on microsimulation results is automatically weighted
-print("Weighted CTC total:", ctc.sum())`;
-}
-
-export function getUSMicrosimulationWeightingExample() {
-  return `from policyengine_us import Microsimulation
-import pandas as pd
-
-ENHANCED_CPS = "hf://policyengine/policyengine-us-data/enhanced_cps_2024.h5"
-CORE_VARIABLES = [
-    "household_id",
-    "household_weight",
-    "ctc_value",
-    "snap",
-    "household_net_income",
-    "state_code",
-]
-
-baseline = Microsimulation(dataset=ENHANCED_CPS)
-
-# KEY DISTINCTION: calculate().sum() is automatically weighted
-auto_total = baseline.calculate("ctc_value", period=2026).sum()
-
-# calculate_dataframe() is NOT automatically weighted
-# You must multiply by household_weight (or person_weight) yourself
-df = pd.DataFrame(baseline.calculate_dataframe(CORE_VARIABLES, map_to="household", period=2026))
-unweighted_total = df["ctc_value"].sum()
-manual_total = (df["ctc_value"] * df["household_weight"]).sum()
-
-# auto_total and manual_total should match; unweighted_total will not
-print("calculate() total:", auto_total)
-print("DataFrame total (unweighted — wrong):", unweighted_total)
-print("DataFrame total (manually weighted — correct):", manual_total)`;
-}
-
-export function getUSMicrosimulationReformExample() {
-  return `from policyengine_us import Microsimulation
-from policyengine_core.reforms import Reform
-
-ENHANCED_CPS = "hf://policyengine/policyengine-us-data/enhanced_cps_2024.h5"
-
-# Same Reform.from_dict() pattern as household simulation
-ctc_expansion = Reform.from_dict(
-    {
-        "gov.irs.credits.ctc.amount.base[0].amount": {
-            "2026-01-01.2100-12-31": 3600
-        }
-    },
-    country_id="us",
-)
-
-# Compare baseline and reform at aggregate scale
-# The output is now a weighted national impact, not a single household
-baseline = Microsimulation(dataset=ENHANCED_CPS)
-reformed = Microsimulation(dataset=ENHANCED_CPS, reform=ctc_expansion)
-
-baseline_total = baseline.calculate("ctc_value", period=2026).sum()
-reformed_total = reformed.calculate("ctc_value", period=2026).sum()
-
-print("Annual increase:", reformed_total - baseline_total)`;
-}
-
-export function getUSMicrosimulationGeographyExample() {
-  return `from policyengine_us import Microsimulation
-import pandas as pd
-
-ENHANCED_CPS = "hf://policyengine/policyengine-us-data/enhanced_cps_2024.h5"
-CORE_VARIABLES = ["state_code", "household_weight", "ctc_value"]
-
-baseline = Microsimulation(dataset=ENHANCED_CPS)
-df = pd.DataFrame(baseline.calculate_dataframe(CORE_VARIABLES, map_to="household", period=2026))
-
-# State-level analysis: group weighted DataFrames by geography
-# Remember to weight manually since this is a DataFrame
-state_totals = (
-    df.assign(weighted_ctc=df["ctc_value"] * df["household_weight"])
-      .groupby("state_code", as_index=False)["weighted_ctc"]
-      .sum()
-      .sort_values("weighted_ctc", ascending=False)
-)
-
-print(state_totals.head(10))
-
-# Multi-year budget window: loop over years
-# calculate().sum() handles weighting automatically
-annual_impacts = []
-for year in range(2026, 2036):
-    annual_impacts.append(
-        {
-            "year": year,
-            "ctc_total": baseline.calculate("ctc_value", period=year).sum(),
-        }
-    )
-
-print(annual_impacts[:3])`;
-}
-
-export function getUSMicrosimulationProgramExample() {
-  return `from policyengine_us import Microsimulation
-import pandas as pd
-
-ENHANCED_CPS = "hf://policyengine/policyengine-us-data/enhanced_cps_2024.h5"
-
-# For enrollment-style analysis, use person-level data
-# map_to="person" gives one row per person in the dataset
-PERSON_VARIABLES = ["person_weight", "snap", "is_child"]
-
-baseline = Microsimulation(dataset=ENHANCED_CPS)
-people = pd.DataFrame(baseline.calculate_dataframe(PERSON_VARIABLES, map_to="person", period=2026))
-
-# Weight with person_weight when the question is about people, not households
-snap_enrolled = people[people["snap"] > 0]["person_weight"].sum()
-children = people[people["is_child"]]["person_weight"].sum()
-
-print("People enrolled in SNAP:", snap_enrolled)
-print("Children in dataset:", children)`;
-}
-
 export function getHostedCurlRequest(country) {
   return `curl --request POST \\
   --url ${country.hostedCalculateUrl} \\
@@ -2726,11 +2179,7 @@ export function getCalculateRequestExamples(country) {
       ],
       code: formatJson({
         household: {
-          people: {
-            person_id: {
-              age: { 2026: 30 },
-            },
-          },
+          ...buildEndpointHouseholdExample(country),
           axes: [
             {
               name: 'employment_income',
@@ -2754,10 +2203,10 @@ function getExampleFrontierModelVersion(country) {
   return country.exampleFrontierModelVersion ?? (country.id === 'uk' ? '2.88.19' : '1.733.0');
 }
 
-export function getCalculateSuccessResponseExample(country) {
+function buildCalculateSuccessResponse(country) {
   const target = getPrimaryRequestResult(country);
 
-  return formatJson({
+  return {
     status: 'ok',
     message: null,
     result: {
@@ -2772,10 +2221,10 @@ export function getCalculateSuccessResponseExample(country) {
       data_version: null,
       dataset: null,
     },
-  });
+  };
 }
 
-export function getCalculateDeprecatedWarningResponseExample(country) {
+function getCalculateDeprecatedWarningResponseExample(country) {
   const target = getPrimaryRequestResult(country);
 
   return formatJson({
@@ -2799,7 +2248,7 @@ export function getCalculateDeprecatedWarningResponseExample(country) {
   });
 }
 
-export function getCalculateValidationErrorExample(country) {
+function getCalculateValidationErrorExample(country) {
   return formatJson({
     status: 'error',
     message: 'Invalid household variables.',
@@ -2809,7 +2258,7 @@ export function getCalculateValidationErrorExample(country) {
   });
 }
 
-export function getCalculateVersionRoutingErrorExample(country) {
+function getCalculateVersionRoutingErrorExample(country) {
   return formatJson({
     status: 'error',
     code: 'unsupported_version',
@@ -2830,7 +2279,7 @@ export function getCalculateResponseExamples(country) {
       status: '200',
       label: 'Calculation succeeded',
       title: '200 calculation succeeded',
-      code: getCalculateSuccessResponseExample(country),
+      code: formatJson(buildCalculateSuccessResponse(country)),
     },
     {
       id: '400-invalid-variables',
@@ -2905,32 +2354,21 @@ export function getCalculateResponseExamples(country) {
 }
 
 export function getApiRecipeExamples(country) {
-  return (country.apiRecipes ?? []).map((recipe) => ({
+  const recipes = country.apiRecipes ?? [
+    {
+      id: 'primary-calculation',
+      title: 'Single adult calculation',
+      body: 'One employee requesting a calculation from the documented model version.',
+      request: { household: buildEndpointHouseholdExample(country) },
+      response: buildCalculateSuccessResponse(country),
+    },
+  ];
+
+  return recipes.map((recipe) => ({
     ...recipe,
     requestCode: formatJson(recipe.request),
     responseCode: formatJson(recipe.response),
   }));
-}
-
-export function getPythonRequestExample(country) {
-  const resultLines = country.requestResults
-    .map(
-      ([label, variable]) =>
-        `    "${label}": sim.calculate("${variable}", "2026")[0],`
-    )
-    .join('\n');
-
-  return `from ${country.pythonImport} import Simulation
-
-household = ${formatPythonObject(country.requestHousehold)}
-
-sim = Simulation(situation=household)
-
-results = {
-${resultLines}
-}
-
-print(results)`;
 }
 
 export function getFullRestExample(country) {
@@ -2966,17 +2404,6 @@ ${country.fullExampleVariable} = ${country.fullExampleResultPath}
 print(f"${country.fullExampleResultLabel}: {${country.fullExampleVariable}:,.2f}")`;
 }
 
-export function getFullPythonExample(country) {
-  return `from ${country.pythonImport} import Simulation
-
-household = ${formatPythonObject(country.fullHousehold)}
-
-sim = Simulation(situation=household)
-
-${country.fullExampleVariable} = sim.calculate("${country.fullExampleVariable}", "2026")[0]
-print(f"${country.fullExampleResultLabel}: {${country.fullExampleVariable}:,.2f}")`;
-}
-
 export function getFullExampleTitle(country, accessMode) {
   if (accessMode === 'rest') {
     return `${country.fullExampleHeading.replace('Full example: ', 'Complete ')} via hosted REST API`;
@@ -2991,8 +2418,4 @@ export function getFullExampleTitle(country, accessMode) {
 
 export function formatHouseholdJson(value) {
   return formatJson(value);
-}
-
-export function formatPythonLiteral(value) {
-  return formatPythonObject(value);
 }
