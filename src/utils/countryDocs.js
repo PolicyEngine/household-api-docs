@@ -129,6 +129,16 @@ const UK_REQUEST_HOUSEHOLD = {
   },
 };
 
+const UK_REFERENCE_HOUSEHOLD = {
+  ...UK_REQUEST_HOUSEHOLD,
+  households: {
+    household: {
+      ...UK_REQUEST_HOUSEHOLD.households.household,
+      housing_costs: { '2026': 9600 },
+    },
+  },
+};
+
 const UK_FULL_HOUSEHOLD = {
   people: {
     parent_1: {
@@ -605,7 +615,7 @@ function getPrimaryRequestResult(country) {
 
 function buildEndpointHouseholdExample(country) {
   const { entityGroup, entityId, variable } = getPrimaryRequestResult(country);
-  const household = country.requestHousehold;
+  const household = country.id === 'uk' ? UK_REFERENCE_HOUSEHOLD : country.requestHousehold;
   const entities = household[entityGroup];
 
   return {

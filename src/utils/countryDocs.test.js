@@ -40,7 +40,14 @@ function expectHousehold(household, groups, label) {
   for (const parallelAxes of axes) {
     expect(Array.isArray(parallelAxes), label).toBe(true);
     expect(parallelAxes.length, label).toBeGreaterThan(0);
-    for (const { period } of parallelAxes) periods.push(period);
+    for (const { name, min, max, count, period } of parallelAxes) {
+      expect(name, label).toMatch(/\S/);
+      expect([min, max].every(Number.isFinite), label).toBe(true);
+      expect(min, label).toBeLessThan(max);
+      expect(Number.isInteger(count), label).toBe(true);
+      expect(count, label).toBeGreaterThan(0);
+      periods.push(period);
+    }
   }
 
   for (const [group, instances] of Object.entries(entities)) {
