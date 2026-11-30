@@ -4,11 +4,11 @@ import CodeBlock from './CodeBlock';
 import { getApiRecipeExamples } from '@/utils/countryDocs';
 
 export default function ApiRecipesSection({ country }) {
-  const recipes = getApiRecipeExamples(country);
-
-  if (recipes.length === 0) {
+  if (!country.apiRecipes?.length) {
     return null;
   }
+
+  const recipes = getApiRecipeExamples(country);
 
   return (
     <section id="calculation-recipes" className="border-b border-border-light bg-white py-16">
