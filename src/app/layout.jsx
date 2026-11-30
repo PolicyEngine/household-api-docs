@@ -1,11 +1,12 @@
 import './globals.css';
 
 export const metadata = {
+  metadataBase: new URL('https://www.policyengine.org'),
   title: 'PolicyEngine household documentation',
   description: 'Documentation for the PolicyEngine household API and Python packages.',
   icons: {
     icon: 'https://www.policyengine.org/favicon.ico',
-    apple: 'https://www.policyengine.org/assets/logos/policyengine/policyengine.png',
+    apple: 'https://www.policyengine.org/apple-touch-icon.png',
   },
 };
 
@@ -37,7 +38,9 @@ export default function RootLayout({ children }) {
             `,
           }}
         />
-        <script defer src="/_vercel/insights/script.js" />
+        {process.env.VERCEL === '1' && (
+          <script defer src="/_vercel/insights/script.js" />
+        )}
       </head>
       <body>
         {children}

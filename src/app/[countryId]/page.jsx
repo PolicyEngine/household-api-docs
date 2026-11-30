@@ -20,7 +20,6 @@ export async function generateMetadata({ params }) {
     description: `Choose the Python package guide or the HTTP API guide for ${country.label}.`,
     alternates: { canonical: target },
     robots: { index: false, follow: true },
-    other: { refresh: `0; url=${target}` },
   };
 }
 
@@ -36,6 +35,7 @@ export default async function CountryGuidePage({ params }) {
 
   return (
     <main className="flex min-h-screen items-center justify-center bg-bg-secondary p-8 text-text-secondary">
+      <meta httpEquiv="refresh" content={`0; url=${target}`} />
       <p>
         Redirecting to the <a href={target} className="text-primary-600 underline">{country.label} API guide</a>.
       </p>

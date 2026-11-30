@@ -1,0 +1,228 @@
+#!/usr/bin/env python3
+"""Check a Next.js static export (run from the repo root after bun run build)."""
+
+import argparse
+from collections import Counter
+from concurrent.futures import ThreadPoolExecutor
+from html.parser import HTMLParser
+import json
+from pathlib import Path
+import re
+import subprocess
+from urllib.parse import unquote, urljoin, urlsplit
+
+ORIGIN = "https://export.invalid"
+CSS_STRING = r"""(?:"(?:\\.|[^"\\])*"|'(?:\\.|[^'\\])*')"""
+CSS_TOKEN = re.compile(
+    rf"""/\*.*?\*/|{CSS_STRING}|(?<![\w-])url\(\s*({CSS_STRING}|(?:\\.|[^\s"'()\\])*)\s*\)""",
+    re.I | re.S,
+)
+ROUTE_PARAM = re.compile(r":(\w+)(\*)?")
+
+
+def css_escape(match):
+    if not match[1]:
+        return "" if match[2] in "\r\n\f" else match[2]
+    codepoint = int(match[1], 16)
+    if codepoint == 0 or codepoint > 0x10FFFF or 0xD800 <= codepoint <= 0xDFFF:
+        return "\ufffd"
+    return chr(codepoint)
+
+
+def css_urls(css):
+    for match in CSS_TOKEN.finditer(css):
+        if (value := match[1]) is not None:
+            if value.startswith(('"', "'")):
+                value = value[1:-1]
+            yield re.sub(r"\\(?:([0-9a-fA-F]{1,6})\s?|(\r\n|.))", css_escape, value, flags=re.S)
+
+
+def srcset_urls(srcset):
+    # Commas can be part of a URL (e.g. data: URLs) or a descriptor.
+    while (srcset := srcset.lstrip(" ,\t\n\r\f")):
+        url = re.match(r"\S+", srcset)[0]
+        yield url.rstrip(",")
+        srcset = srcset[len(url):]
+        if not url.endswith(","):
+            descriptors = re.match(r"(?:\([^)]*(?:\)|$)|[^,(])*", srcset)[0]
+            srcset = srcset[len(descriptors) + 1:]
+
+
+class Page(HTMLParser):
+    def __init__(self, html):
+        super().__init__()
+        self.ids = Counter()
+        self.refs = set()
+        self.canonical = None
+        self.base = None
+        self.in_style = False
+        self.feed(html)
+
+    def handle_starttag(self, tag, attributes):
+        attrs = dict(attributes)
+        if attrs.get("id"):
+            self.ids[attrs["id"]] += 1
+        if tag == "base" and self.base is None:
+            self.base = attrs.get("href")
+        if tag == "link" and attrs.get("rel") == "canonical":
+            self.canonical = attrs.get("href")
+        if tag == "meta" and attrs.get("property") == "og:url" and attrs.get("content"):
+            self.refs.add(("meta[og:url]", attrs["content"]))
+        if tag == "meta" and attrs.get("http-equiv", "").lower() == "refresh":
+            if match := re.search(r";\s*url=(.*)", attrs.get("content", ""), re.I):
+                self.refs.add(("meta[refresh]", match[1].strip().strip("'\x22")))
+        self.in_style |= tag == "style"
+        for name in ("href", "xlink:href", "src", "srcset", "imagesrcset", "style"):
+            if attrs.get(name) is None:
+                continue
+            value = attrs[name]
+            if name.endswith("srcset"):
+                urls = srcset_urls(value)
+            elif name == "style":
+                urls = css_urls(value)
+            else:
+                urls = (value,)
+            self.refs.update((f"{tag}[{name}]", url) for url in urls)
+
+    def handle_endtag(self, tag):
+        if tag == "style":
+            self.in_style = False
+
+    def handle_data(self, data):
+        if self.in_style:
+            self.refs.update(("style url()", url) for url in css_urls(data))
+
+
+def route_rule(rule):
+    parts = []
+    for segment in rule["source"].split("/")[1:]:
+        match = ROUTE_PARAM.fullmatch(segment)
+        if match and match[2]:
+            parts.append(rf"(?:/(?P<{match[1]}>.*))?")
+        elif match:
+            parts.append(rf"/(?P<{match[1]}>[^/]+)")
+        else:
+            parts.append("/" + re.escape(segment))
+    return re.compile("".join(parts)), rule["destination"]
+
+
+def resolve(path, redirects, rewrites):
+    seen = set()
+    while path not in seen:
+        seen.add(path)
+        for pattern, destination in redirects + rewrites:
+            if match := pattern.fullmatch(path):
+                path = ROUTE_PARAM.sub(lambda m: match[m[1]] or "", destination)
+                break
+        else:
+            return path
+    raise ValueError(f"routing loop at {path}")
+
+
+def export_file(out, path):
+    # Vercel's default trailingSlash setting serves both directory URL forms.
+    path = unquote(path).lstrip("/")
+    candidates = (out / path, out / path / "index.html")
+    return next((file for file in candidates
+                 if file.is_file() and file.resolve().is_relative_to(out)), None)
+
+
+def external_status(url):
+    result = subprocess.run(
+        ["curl", "--disable", "--globoff", "--head", "--location", "--silent", "--show-error",
+         "--suppress-connect-headers", "--proto", "=http,https", "--proto-redir", "=http,https",
+         "--max-time", "10", "--", url],
+        capture_output=True, text=True,
+    )
+    statuses = re.findall(r"^HTTP/\S+ (\d{3})", result.stdout, re.M)
+    if result.returncode and statuses:
+        statuses.append("unchecked (incomplete HTTP response chain)")
+    return " → ".join(statuses) or "unchecked (no HTTP response)"
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--out", type=Path, default=Path("out"))
+    parser.add_argument("--config", type=Path, default=Path("vercel.json"))
+    parser.add_argument("--external", action="store_true", help="send HEAD requests")
+    parser.add_argument("urls", nargs="*", help="additional paths to check after hydration")
+    args = parser.parse_args()
+    out = args.out.resolve()
+    config = json.loads(args.config.read_text())
+    redirects, rewrites = ([route_rule(rule) for rule in config.get(key, [])]
+                           for key in ("redirects", "rewrites"))
+    countries = json.loads(subprocess.check_output([
+        "node", "--disable-warning=MODULE_TYPELESS_PACKAGE_JSON", "--input-type=module", "-e",
+        "import {SUPPORTED_COUNTRY_IDS} from './src/utils/countryDocs.js';"
+        "console.log(JSON.stringify(SUPPORTED_COUNTRY_IDS));",
+    ], text=True))
+    expected = {out / "index.html"} | {
+        out / country / suffix / "index.html"
+        for country in countries for suffix in ("", "api", "api/terms", "python")
+    }
+    pages = {file: Page(file.read_text()) for file in sorted(out.rglob("*.html"))}
+    problems = {f"Missing page: {file.relative_to(out)}" for file in expected - pages.keys()}
+    externals, unchecked_schemes = set(), set()
+    fragments = 0
+    checked_styles = set()
+
+    def check(source, base, location, url):
+        nonlocal fragments
+        target = urljoin(base, url.strip())
+        parsed = urlsplit(target)
+        if parsed.scheme not in {"https", "http"}:
+            if parsed.scheme not in {"data", "blob"}:
+                unchecked_schemes.add(target)
+            return
+        if f"{parsed.scheme}://{parsed.netloc}" != ORIGIN:
+            externals.add(target)
+            return
+        path = resolve(parsed.path, redirects, rewrites)
+        file = export_file(out, path)
+        label = f"{source} {location} {url}"
+        if file is None:
+            problems.add(f"Missing target: {label} → {path}")
+        elif parsed.fragment and file in pages:
+            fragments += 1
+            if unquote(parsed.fragment) not in pages[file].ids:
+                problems.add(f"Missing fragment: {label} → {file.relative_to(out)}")
+        if file and file.suffix == ".css" and (source, target) not in checked_styles:
+            checked_styles.add((source, target))
+            for css_url in css_urls(file.read_text()):
+                css_base = base if css_url.startswith("#") else target
+                check(source, css_base, f"{parsed.path} url()", css_url)
+
+    for file, page in pages.items():
+        name = file.relative_to(out).as_posix()
+        path = "/" + name.removesuffix("index.html")
+        page_url = ORIGIN + path
+        base = urljoin(page_url, page.base or "")
+        print(f"Page {path} ({'expected' if file in expected else 'extra'}), "
+              f"canonical {page.canonical or 'none'}")
+        for identifier, count in page.ids.items():
+            if count > 1:
+                problems.add(f"Duplicate id: {path} #{identifier} ({count} times)")
+        for location, url in sorted(page.refs):
+            check(path, page_url if location == "base[href]" else base, location, url)
+
+    for url in args.urls:
+        check("Extra probe", ORIGIN, "URL", url)
+    for problem in sorted(problems):
+        print(problem)
+    print(f"{len(expected & pages.keys())}/{len(expected)} expected pages, {len(pages)} HTML files, "
+          f"{fragments} HTML fragment references, {len(problems)} problems.")
+
+    if args.external:
+        with ThreadPoolExecutor(max_workers=4) as pool:
+            for url, status in zip(sorted(externals), pool.map(external_status, sorted(externals))):
+                print(f"External {url} — {status}")
+    else:
+        for url in sorted(externals):
+            print(f"External {url} — unchecked")
+    for url in sorted(unchecked_schemes):
+        print(f"External {url} — unchecked (non-HTTP)")
+    return bool(problems)
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())
