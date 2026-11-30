@@ -15,8 +15,10 @@ export default function RequestSection({ country, accessMode }) {
       <div className="max-w-4xl mx-auto px-6">
         <h2 className="text-3xl font-bold text-text-primary mb-6">Running a calculation</h2>
         <p className="text-text-secondary mb-4 text-lg">
-          Both API paths accept the same household payload and return the same response shape. The
-          difference is whether PolicyEngine hosts the endpoint or you run the container yourself.
+          Both API paths expect a JSON object with a <code className="bg-gray-100 px-1.5 py-0.5 rounded text-sm">household</code>{' '}
+          field. Set each requested output to <code className="bg-gray-100 px-1.5 py-0.5 rounded text-sm">null</code> for its period.
+          The top-level <code className="bg-gray-100 px-1.5 py-0.5 rounded text-sm">result</code> field echoes
+          the household with those outputs filled in when the model can calculate them.
         </p>
         <p className="text-sm text-text-tertiary mb-6">
           Current access path:{' '}
@@ -35,11 +37,6 @@ export default function RequestSection({ country, accessMode }) {
                 POST {country.hostedCalculateUrl}
               </code>
             </div>
-            <p className="text-text-secondary mb-4">
-              The request body must contain a <code className="bg-gray-100 px-1.5 py-0.5 rounded text-sm">household</code>{' '}
-              key with your household object. The response returns the same structure with all computable variables
-              filled in under the top-level <code className="bg-gray-100 px-1.5 py-0.5 rounded text-sm">result</code> field.
-            </p>
             <CodeBlock code={getHostedCurlRequest(country)} language="curl" title="Hosted API request" />
           </>
         ) : accessMode === 'docker' ? (
@@ -53,11 +50,6 @@ export default function RequestSection({ country, accessMode }) {
                 POST {country.dockerCalculateUrl}
               </code>
             </div>
-            <p className="text-text-secondary mb-4">
-              The request body must contain a <code className="bg-gray-100 px-1.5 py-0.5 rounded text-sm">household</code>{' '}
-              key with your household object. The response returns the same structure with all computable variables
-              filled in under the top-level <code className="bg-gray-100 px-1.5 py-0.5 rounded text-sm">result</code> field.
-            </p>
             <CodeBlock code={getDockerCurlRequest(country)} language="curl" title="Docker request" />
           </>
         ) : null}

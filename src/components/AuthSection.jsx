@@ -118,7 +118,7 @@ export default function AuthSection({ country, accessMode }) {
 
             <CodeBlock code={getHostedTokenCurlExample()} language="curl" title="Fetch an access token" />
             <CodeBlock code={getHostedTokenPythonExample()} language="python" title="Fetch an access token in Python" />
-            <CodeBlock code={getTokenResponseExample()} language="json" title="Token response" />
+            <CodeBlock code={getTokenResponseExample()} language="json" title="Token response excerpt" />
           </div>
         ) : accessMode === 'docker' ? (
           <div className="mb-12">

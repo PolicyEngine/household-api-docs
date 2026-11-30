@@ -263,7 +263,7 @@ const COUNTRY_DOCS = {
     pythonPackage: 'policyengine-us',
     pythonImport: 'policyengine_us',
     pythonRepoUrl: 'https://github.com/PolicyEngine/policyengine-us',
-    exampleModelVersion: '1.732.0',
+    exampleModelVersion: '2.153.8',
     hostedCalculateUrl: 'https://household.api.policyengine.org/us/calculate',
     dockerCalculateUrl: 'http://localhost:8080/us/calculate',
     openApiSpecUrl: 'https://household.api.policyengine.org/specification',
@@ -463,14 +463,17 @@ const COUNTRY_DOCS = {
           status: 'ok',
           message: null,
           result: {
+            ...UK_SINGLE_ADULT_API_HOUSEHOLD,
             people: {
               person: {
+                ...UK_SINGLE_ADULT_API_HOUSEHOLD.people.person,
                 income_tax: { '2026': 3486 },
                 national_insurance: { '2026': 1394.4033 },
               },
             },
             households: {
               household: {
+                ...UK_SINGLE_ADULT_API_HOUSEHOLD.households.household,
                 household_net_income: { '2026': 24960.55 },
               },
             },
@@ -494,14 +497,17 @@ const COUNTRY_DOCS = {
           status: 'ok',
           message: null,
           result: {
+            ...UK_SINGLE_PARENT_RENTER_API_HOUSEHOLD,
             benunits: {
               family: {
+                ...UK_SINGLE_PARENT_RENTER_API_HOUSEHOLD.benunits.family,
                 child_benefit: { '2026': 1400.6571 },
                 universal_credit: { '2026': 13210.467 },
               },
             },
             households: {
               home: {
+                ...UK_SINGLE_PARENT_RENTER_API_HOUSEHOLD.households.home,
                 household_net_income: { '2026': 32371.676 },
               },
             },
@@ -519,39 +525,23 @@ const COUNTRY_DOCS = {
         body:
           'The same single adult employee under a policy reform that raises the Income Tax Personal Allowance to £15,000.',
         request: {
-          household: {
-            people: {
-              person: {
-                age: { '2026': 30 },
-                employment_income: { '2026': 30000 },
-                income_tax: { '2026': null },
-              },
-            },
-            benunits: {
-              benunit: {
-                members: ['person'],
-              },
-            },
-            households: {
-              household: {
-                members: ['person'],
-                household_net_income: { '2026': null },
-              },
-            },
-          },
+          household: UK_API_REQUEST_HOUSEHOLD,
           policy: UK_PERSONAL_ALLOWANCE_REFORM,
         },
         response: {
           status: 'ok',
           message: null,
           result: {
+            ...UK_API_REQUEST_HOUSEHOLD,
             people: {
               person: {
+                ...UK_API_REQUEST_HOUSEHOLD.people.person,
                 income_tax: { '2026': 3000 },
               },
             },
             households: {
               household: {
+                ...UK_API_REQUEST_HOUSEHOLD.households.household,
                 household_net_income: { '2026': 25446.55 },
               },
             },
@@ -601,54 +591,20 @@ function getPrimaryRequestResult(country) {
   };
 }
 
-function buildEndpointHouseholdExample(country) {
-  const target = getPrimaryRequestResult(country);
-  const stateOrHousingGroup =
-    country.id === 'uk'
-      ? {
-          households: {
-            household_id: {
-              members: ['person_id'],
-              housing_costs: { 2026: 9600 },
-            },
-          },
-        }
-      : {
-          households: {
-            household_id: {
-              members: ['person_id'],
-              state_name: { 2026: 'CA' },
-            },
-          },
-        };
-  const household = {
-    people: {
-      person_id: {
-        age: { 2026: 30 },
-        employment_income: { 2026: country.id === 'uk' ? 30000 : 50000 },
+function buildEndpointHouseholdExample(country, value = null) {
+  const { entityGroup, entityId, variable } = getPrimaryRequestResult(country);
+  const household = country.requestHousehold;
+
+  return {
+    ...household,
+    [entityGroup]: {
+      ...household[entityGroup],
+      [entityId]: {
+        ...household[entityGroup]?.[entityId],
+        [variable]: { 2026: value },
       },
     },
-    ...stateOrHousingGroup,
   };
-  const exampleEntityId =
-    target.entityGroup === 'people'
-      ? 'person_id'
-      : target.entityGroup === 'households'
-        ? 'household_id'
-        : 'entity_id';
-  const existingEntity = household[target.entityGroup]?.[exampleEntityId] ?? {
-    members: ['person_id'],
-  };
-
-  household[target.entityGroup] = {
-    ...(household[target.entityGroup] ?? {}),
-    [exampleEntityId]: {
-      ...existingEntity,
-      [target.variable]: { 2026: null },
-    },
-  };
-
-  return household;
 }
 
 function formatJson(value) {
@@ -2646,6 +2602,8 @@ export function getDockerCurlRequest(country) {
 }
 
 export function getCalculateRequestExamples(country) {
+  const household = buildEndpointHouseholdExample(country);
+
   return [
     {
       id: 'version',
@@ -2656,19 +2614,17 @@ export function getCalculateRequestExamples(country) {
       title: 'version',
       type: 'string',
       description:
-        'Hosted gateway routing key. The only accepted values are current, frontier, or an exact active country package version string.',
+        'Hosted gateway selector. Pass current, frontier, or an exact active country package version string.',
       notes: [
-        'Use `current` for the stable deployed model.',
+        'Omit this field or use `current` for the stable deployed model.',
         'Use `frontier` for the next deployed model.',
-        `Use an exact numerical version string, such as \`${getExampleModelVersion(country)}\`, to route to that deployed version directly.`,
+        `To pin a version, use an exact package version listed by \`GET /versions/${country.id}\`.`,
         'Inactive or unrecognized exact version strings return a 422 `unsupported_version` response.',
-        'Self-hosted Docker calls can omit this key.',
+        'Self-hosted Docker uses the model packaged in the image. Choose an image tag to change versions.',
       ],
       code: formatJson({
         version: 'current',
-        household: {
-          '...': 'household payload',
-        },
+        household,
       }),
     },
     {
@@ -2686,7 +2642,7 @@ export function getCalculateRequestExamples(country) {
         'Set every output variable you want calculated to null for that period.',
       ],
       code: formatJson({
-        household: buildEndpointHouseholdExample(country),
+        household,
       }),
     },
     {
@@ -2704,9 +2660,7 @@ export function getCalculateRequestExamples(country) {
         'Parameter paths and values follow the country package model.',
       ],
       code: formatJson({
-        household: {
-          '...': 'household payload',
-        },
+        household,
         policy: {},
       }),
     },
@@ -2722,15 +2676,12 @@ export function getCalculateRequestExamples(country) {
         'Optional bounded scan instructions. Each axis varies one variable over a min/max range for a fixed period.',
       notes: [
         'Each axis requires name, min, max, and count.',
-        'The API caps axes entries and count values to protect calculation capacity.',
+        'Use an array of axis objects as one entry to cross multiple axes.',
+        'The API allows up to 10 entries and a count of 1 to 100 per axis.',
       ],
       code: formatJson({
         household: {
-          people: {
-            person_id: {
-              age: { 2026: 30 },
-            },
-          },
+          ...household,
           axes: [
             {
               name: 'employment_income',
@@ -2747,52 +2698,31 @@ export function getCalculateRequestExamples(country) {
 }
 
 function getExampleModelVersion(country) {
-  return country.exampleModelVersion ?? (country.id === 'uk' ? '2.88.18' : '1.732.0');
+  return country.exampleModelVersion ?? (country.id === 'uk' ? '2.88.18' : '2.153.8');
 }
 
-function getExampleFrontierModelVersion(country) {
-  return country.exampleFrontierModelVersion ?? (country.id === 'uk' ? '2.88.19' : '1.733.0');
+function buildCalculateSuccessResponseExample(country) {
+  const { exampleValue } = getPrimaryRequestResult(country);
+
+  return {
+    status: 'ok',
+    message: null,
+    result: buildEndpointHouseholdExample(country, exampleValue),
+    policyengine_bundle: {
+      model_version: getExampleModelVersion(country),
+      data_version: null,
+      dataset: null,
+    },
+  };
 }
 
 export function getCalculateSuccessResponseExample(country) {
-  const target = getPrimaryRequestResult(country);
-
-  return formatJson({
-    status: 'ok',
-    message: null,
-    result: {
-      [target.entityGroup]: {
-        [target.entityId]: {
-          [target.variable]: { 2026: target.exampleValue },
-        },
-      },
-    },
-    policyengine_bundle: {
-      model_version: getExampleModelVersion(country),
-      data_version: null,
-      dataset: null,
-    },
-  });
+  return formatJson(buildCalculateSuccessResponseExample(country));
 }
 
 export function getCalculateDeprecatedWarningResponseExample(country) {
-  const target = getPrimaryRequestResult(country);
-
   return formatJson({
-    status: 'ok',
-    message: null,
-    result: {
-      [target.entityGroup]: {
-        [target.entityId]: {
-          [target.variable]: { 2026: target.exampleValue },
-        },
-      },
-    },
-    policyengine_bundle: {
-      model_version: getExampleModelVersion(country),
-      data_version: null,
-      dataset: null,
-    },
+    ...buildCalculateSuccessResponseExample(country),
     warnings: [
       'Input `medical_out_of_pocket_expenses` on `people/you` is deprecated and was ignored for this calculation. Removed in policyengine-us 1.673.0. Migrate non-premium spending to `other_medical_expenses` and premium spending to `health_insurance_premiums`.',
     ],
@@ -2800,11 +2730,13 @@ export function getCalculateDeprecatedWarningResponseExample(country) {
 }
 
 export function getCalculateValidationErrorExample(country) {
+  const personId = Object.keys(country.requestHousehold.people)[0];
+
   return formatJson({
     status: 'error',
     message: 'Invalid household variables.',
     errors: [
-      `Variable \`not_a_variable\` on \`people/you\` is not available in PolicyEngine model version ${getExampleModelVersion(country)} used by this API. Remove it or migrate to a supported variable.`,
+      `Variable \`not_a_variable\` on \`people/${personId}\` is not available in PolicyEngine model version ${getExampleModelVersion(country)} used by this API. Remove it or migrate to a supported variable.`,
     ],
   });
 }
@@ -2813,17 +2745,17 @@ export function getCalculateVersionRoutingErrorExample(country) {
   return formatJson({
     status: 'error',
     code: 'unsupported_version',
-    message: `No active household API app serves \`${country.id}\` package version \`0.0.0\``,
+    message: `No active failover channel serves \`${country.id}\` package version \`0.0.0\``,
     requested_version: '0.0.0',
     country_id: country.id,
     available_versions: {
       current: getExampleModelVersion(country),
-      frontier: getExampleFrontierModelVersion(country),
     },
   });
 }
 
 export function getCalculateResponseExamples(country) {
+  const personId = Object.keys(country.requestHousehold.people)[0];
   const examples = [
     {
       id: '200-success',
@@ -2842,23 +2774,33 @@ export function getCalculateResponseExamples(country) {
     {
       id: '400-malformed-request',
       status: '400',
-      label: 'Malformed request body',
-      title: '400 malformed request body',
+      label: 'Invalid household period',
+      title: '400 invalid household period',
       code: formatJson({
         status: 'error',
         message:
-          'Invalid period key `2026-13` for `employment_income` on `people/you`. Expected a year (e.g. "2026") or a month (e.g. "2026-01").',
+          `Invalid period key \`2026-13\` for \`employment_income\` on \`people/${personId}\`. Expected a year (e.g. "2026") or a month (e.g. "2026-01").`,
       }),
     },
     {
       id: '401-invalid-token',
       status: '401',
-      label: 'Missing or invalid auth token',
-      title: '401 missing or invalid token',
+      label: 'Invalid bearer token',
+      title: '401 invalid bearer token',
       code: formatJson({
         error: 'invalid_token',
         error_description:
-          'Authorization header must contain a valid bearer token.',
+          'The access token provided is expired, revoked, malformed, or invalid for other reasons.',
+      }),
+    },
+    {
+      id: '401-missing-authorization',
+      status: '401',
+      label: 'Missing authorization header',
+      title: '401 missing authorization header',
+      code: formatJson({
+        error: 'missing_authorization',
+        error_description: "Missing 'Authorization' in headers.",
       }),
     },
     {
@@ -2934,11 +2876,13 @@ print(results)`;
 }
 
 export function getFullRestExample(country) {
-  return `import requests
+  return `import json
+
+import requests
 
 token = "YOUR_ACCESS_TOKEN"
 
-household = ${formatPythonObject(getFullApiHousehold(country))}
+household = json.loads(r"""${formatJson(getFullApiHousehold(country))}""")
 
 response = requests.post(
     "${country.hostedCalculateUrl}",
@@ -2952,9 +2896,11 @@ print(f"${country.fullExampleResultLabel}: {${country.fullExampleVariable}:,.2f}
 }
 
 export function getFullDockerExample(country) {
-  return `import requests
+  return `import json
 
-household = ${formatPythonObject(getFullApiHousehold(country))}
+import requests
+
+household = json.loads(r"""${formatJson(getFullApiHousehold(country))}""")
 
 response = requests.post(
     "${country.dockerCalculateUrl}",
