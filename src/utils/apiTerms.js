@@ -167,5 +167,5 @@ export function getApiTermsMarkdown(countryId) {
 
   return API_TERMS_TEMPLATE.replaceAll('{{jurisdiction}}', context.jurisdiction)
     .replaceAll('{{courtLocation}}', context.courtLocation)
-    .replaceAll('{{privacyLink}}', `/${countryId}/privacy`);
+    .replaceAll('{{privacyLink}}', `https://www.policyengine.org/${countryId}/privacy`);
 }
