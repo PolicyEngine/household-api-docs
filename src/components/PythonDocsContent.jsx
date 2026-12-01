@@ -51,7 +51,7 @@ const ANALYSIS_TOPICS = [
   { id: 'outputs', label: 'Entity outputs' },
   { id: 'metrics', label: 'Weights and totals' },
   { id: 'reforms', label: 'Baseline vs reform' },
-  { id: 'regions', label: 'Regions and budgets' },
+  { id: 'regions', label: 'Regions and years' },
   { id: 'visualization', label: 'Decile impact chart' },
 ];
 
@@ -337,43 +337,6 @@ export default function PythonDocsContent({ country }) {
           title: 'map_to_entity aggregation rules',
           language: 'python',
           code: getPolicyengineMapToAggregationExample(country),
-          output: isUS
-            ? `         weight         snap
-0      0.000000     0.000000
-1  94409.679688  6588.717773
-2      0.000000  2169.539795
-3      0.000000     0.000000
-4      0.000000     0.000000
-         weight  household_income_decile
-0      0.000000                        8
-1      0.000000                        8
-2      0.000000                        8
-3      0.000000                        8
-4  94409.679688                        1
-0    162787.765625
-1     13163.706055
-2     14824.270508
-3    144380.109375
-4    157499.937500
-Name: household_net_income, dtype: float32`
-            : `       weight  universal_credit
-0  808.091309               0.0
-1  166.748154               0.0
-2  467.949768               0.0
-3  181.570221               0.0
-4  515.411926               0.0
-       weight  household_income_decile
-0  808.091309                        3
-1  166.748154                        1
-2  166.748154                        1
-3  166.748154                        1
-4  166.748154                        1
-0     22852.031250
-1     29921.960938
-2    102740.921875
-3     33344.003906
-4     34987.277344
-Name: household_net_income, dtype: float32`,
         },
       ],
     },
@@ -432,9 +395,6 @@ Name: household_net_income, dtype: float32`,
           title: 'Structural reform escape hatch (country package)',
           language: 'python',
           code: getPolicyengineStructuralReformExample(country),
-          output: isUS
-            ? 'Baseline EITC: $62.3B\nReform EITC: $0.0B'
-            : 'Baseline UC: £82.2bn\nReform UC: £0.0bn',
         },
       ],
     },
@@ -529,19 +489,6 @@ Name: household_net_income, dtype: float32`,
           title: `${country.adjective} dataset-backed simulation`,
           language: 'python',
           code: getPolicyengineDatasetExample(country),
-          output: isUS
-            ? `         weight  household_net_income  household_tax
-0      0.000000         162787.765625   49123.687500
-1  94409.679688          13163.706055   -1462.839600
-2      0.000000          14824.270508       0.000000
-3      0.000000         144380.109375   33226.578125
-4      0.000000         157499.937500   31022.513672`
-            : `       weight  household_net_income  household_tax
-0  808.091309          22852.031250    3373.469727
-1  166.748154          29921.960938    4778.160645
-2  467.949768         102740.921875   74814.242188
-3  181.570221          33344.003906    5540.328613
-4  515.411926          34987.277344    5446.388184`,
         },
         {
           title: 'Old Microsimulation mental model -> new Simulation mental model',
@@ -560,69 +507,16 @@ Name: household_net_income, dtype: float32`,
           title: 'Inspect entity axes in the output dataset',
           language: 'python',
           code: getPolicyengineAxisExample(country),
-          output: isUS
-            ? `{'person': 101384, 'tax_unit': 56658, 'spm_unit': 43134, 'household': 41314}
-person variables: ['employment_income', 'ssi', 'medicare_cost']
-tax-unit variables: ['income_tax', 'state_income_tax', 'eitc']
-household variables: ['household_net_income', 'household_tax']`
-            : `{'person': 115710, 'benunit': 61898, 'household': 53508}
-person variables: ['employment_income', 'income_tax']
-benunit variables: ['universal_credit', 'child_benefit']
-household variables: ['household_net_income', 'household_tax']`,
         },
         {
           title: 'Map outputs between entities',
           language: 'python',
           code: getPolicyengineMappingExample(country),
-          output: isUS
-            ? `         weight         snap
-0      0.000000     0.000000
-1  94409.679688  6588.717773
-2      0.000000  2169.539795
-3      0.000000     0.000000
-4      0.000000     0.000000
-         weight  household_tax
-0      0.000000     49123.6875
-1      0.000000     49123.6875
-2      0.000000     49123.6875
-3      0.000000     49123.6875
-4  94409.679688     -1462.8396`
-            : `       weight  universal_credit
-0  808.091309               0.0
-1  166.748154               0.0
-2  467.949768               0.0
-3  181.570221               0.0
-4  515.411926               0.0
-       weight  household_net_income
-0  808.091309          22852.031250
-1  166.748154          29921.960938
-2  166.748154          29921.960938
-3  166.748154          29921.960938
-4  166.748154          29921.960938`,
         },
         {
           title: 'Work with tabular outputs and plain pandas',
           language: 'python',
           code: getPolicyenginePandasExample(country),
-          output: isUS
-            ? `         weight  household_net_income  household_weight
-0      0.000000         162787.765625          0.000000
-1  94409.679688          13163.706055      94409.679688
-2      0.000000          14824.270508          0.000000
-3      0.000000         144380.109375          0.000000
-4      0.000000         157499.937500          0.000000
-MicroSeries mean: $190,730
-Plain pandas mean (unweighted): $20,883,836
-Manual pandas mean: $190,730`
-            : `       weight  household_net_income  household_weight
-0  808.091309          22852.031250        808.091309
-1  166.748154          29921.960938        166.748154
-2  467.949768         102740.921875        467.949768
-3  181.570221          33344.003906        181.570221
-4  515.411926          34987.277344        515.411926
-MicroSeries mean: £53,816
-Plain pandas mean (unweighted): £67,797
-Manual pandas mean: £53,816`,
         },
       ],
     },
@@ -635,37 +529,16 @@ Manual pandas mean: £53,816`,
           title: 'Weighted sums and means',
           language: 'python',
           code: getPolicyengineWeightingExample(country),
-          output: isUS
-            ? 'MicroSeries\nWeighted total EITC: $62.3B\nWeighted mean EITC: $319'
-            : 'MicroSeries\nWeighted total UC: £82.2bn\nWeighted mean UC: £2,305',
         },
         {
           title: 'Compute a top-line aggregate',
           language: 'python',
           code: getPolicyengineAggregateExample(country),
-          output: isUS ? 'Total EITC: $62.3B' : 'Total universal credit: £82.2bn',
         },
         {
           title: 'Person-level program enrollment',
           language: 'python',
           code: getPolicyengineEnrollmentExample(country),
-          output: isUS
-            ? `SNAP recipients: 61,687,344
-Children in SNAP units: 15,868,462
-          snap  is_child  person_weight
-0     0.000000     False       0.000000
-1     0.000000     False       0.000000
-2     0.000000      True       0.000000
-3     0.000000      True       0.000000
-4  6588.717773     False   94409.679688`
-            : `People with UC entitlement: 13,366,974
-Children with UC entitlement: 5,890,033
-   universal_credit  is_child  person_weight
-0               0.0     False     808.091309
-1               0.0      True     166.748154
-2               0.0      True     166.748154
-3               0.0     False     166.748154
-4               0.0     False     166.748154`,
         },
       ],
     },
@@ -678,51 +551,11 @@ Children with UC entitlement: 5,890,033
           title: 'Full reform analysis workflow',
           language: 'python',
           code: getPolicyengineEconomicImpactExample(country),
-          output: isUS
-            ? ` decile  baseline_mean  reform_mean  absolute_change
-      1   -9249.685951 -9070.988891       178.697060
-      2   17137.479529 17164.445664        26.966135
-      3   31090.281789 31403.339569       313.057780
-      4   49172.217449 49846.434791       674.217342
-      5   69417.956212 70476.013552      1058.057340
-        program_name        change
-          income_tax -1.012413e+11
-employee_payroll_tax  0.000000e+00
-                snap  0.000000e+00
-                eitc  0.000000e+00
-                 ctc  0.000000e+00
-baseline Gini: 0.7840, reform Gini: 0.7823`
-            : ` decile  baseline_mean  reform_mean  absolute_change
-      1    9846.328747  9872.733765        26.405018
-      2   18724.772391 18941.946284       217.173892
-      3   24407.138287 24685.500516       278.362228
-      4   29346.524286 29728.469358       381.945071
-      5   34227.475778 34687.093572       459.617794
-      program_name        change
-        income_tax -2.177037e+10
-national_insurance  0.000000e+00
-               vat  0.000000e+00
-       council_tax  0.000000e+00
-  universal_credit -6.150505e+08
-baseline Gini: 0.3170, reform Gini: 0.3167`,
         },
         {
           title: 'Inspect program statistics',
           language: 'python',
           code: getPolicyengineProgramExample(country),
-          output: isUS
-            ? `        program_name        change
-          income_tax -1.012413e+11
-employee_payroll_tax  0.000000e+00
-                snap  0.000000e+00
-                eitc  0.000000e+00
-                 ctc  0.000000e+00`
-            : `      program_name        change
-        income_tax -2.177037e+10
-national_insurance  0.000000e+00
-               vat  0.000000e+00
-       council_tax  0.000000e+00
-  universal_credit -6.150505e+08`,
         },
       ],
     },
@@ -736,7 +569,6 @@ national_insurance  0.000000e+00
           title: `${country.adjective} regional analysis`,
           language: 'python',
           code: getPolicyengineRegionalExample(country),
-          output: isUS ? 'California EITC: $10.6B' : 'London universal credit: £13.5bn',
         },
         {
           title: isUS ? 'Ten-year change in household net income' : 'Five-year change in household net income',
@@ -748,18 +580,12 @@ national_insurance  0.000000e+00
     visualization: {
       title: 'Chart the distributional impact',
       body:
-        'Once a baseline and reform simulation are in hand, decile-level outputs go straight into Plotly. The bar chart below is the mean change in household net income by income decile - the standard distributional visualisation for policy analysis.',
+        'Plot the mean change in household net income by income decile using the baseline and reform simulations.',
       blocks: [
         {
           title: 'Decile impact chart (mean change in household net income)',
           language: 'python',
           code: getPolicyengineMicrosimVisualizationExample(country),
-          outputImage: isUS
-            ? zoneAssetPath('/python-guide/us-decile-impacts-chart.png')
-            : zoneAssetPath('/python-guide/uk-decile-impacts-chart.png'),
-          outputImageAlt: isUS
-            ? 'US mean change in household net income by income decile under the reform'
-            : 'UK mean change in household net income by income decile under the reform',
         },
       ],
     },
