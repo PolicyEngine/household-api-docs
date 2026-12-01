@@ -61,12 +61,6 @@ const REPRODUCIBILITY_TOPICS = [
   { id: 'trace', label: 'TRACE export' },
 ];
 
-const ZONE_ASSET_PREFIX = process.env.NEXT_PUBLIC_ZONE_ASSET_PREFIX ?? '';
-
-function zoneAssetPath(path) {
-  return `${ZONE_ASSET_PREFIX}${path}`;
-}
-
 const US_ENTITY_ROWS = [
   { entity: 'person', scope: 'Individual', examples: 'employment_income, age, is_disabled' },
   { entity: 'marital_unit', scope: 'Married couple or single adult', examples: 'joint return grouping' },
@@ -468,12 +462,6 @@ export default function PythonDocsContent({ country }) {
             : 'Household net income and universal credit by employment income',
           language: 'python',
           code: getPolicyengineVisualizationExample(country),
-          outputImage: isUS
-            ? zoneAssetPath('/python-guide/us-variation-chart.png')
-            : zoneAssetPath('/python-guide/uk-variation-chart.png'),
-          outputImageAlt: isUS
-            ? 'US household net income and EITC by employment income'
-            : 'UK household net income and universal credit by employment income',
         },
       ],
     },

@@ -43,11 +43,19 @@ describe.each(SUPPORTED_COUNTRY_IDS)('%s Python guide', (id) => {
       'Full reform analysis workflow',
       'Inspect program statistics',
     ]],
-    ['impact', 'regions', [`${country.adjective} regional analysis`]],
+    ['impact', 'regions', [
+      `${country.adjective} regional analysis`,
+      id === 'us' ? 'Ten-year change in household net income' : 'Five-year change in household net income',
+    ]],
+    ['chart', 'setup', [
+      id === 'us'
+        ? 'Household net income and EITC by employment income'
+        : 'Household net income and universal credit by employment income',
+    ]],
     ['impact', 'visualization', ['Decile impact chart (mean change in household net income)']],
   ];
 
-  it.each(panels)('renders code without historical population output (%s, %s)', (householdTopic, analysisTopic, titles) => {
+  it.each(panels)('renders code without stale example output (%s, %s)', (householdTopic, analysisTopic, titles) => {
     topics.impact = householdTopic;
     topics.setup = analysisTopic;
     renderToStaticMarkup(<PythonDocsContent country={country} />);
