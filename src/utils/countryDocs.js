@@ -287,7 +287,7 @@ const COUNTRY_DOCS = {
     requestSummary:
       'Hosted REST, self-hosted Docker, and direct Python access all evaluate the same US household policies.',
     pythonPackageSummary:
-      'Use policyengine-us for direct access to the US model in Python 3.11+. This is the closest Python alternative to the household API for custom household calculations.',
+      'Use policyengine-us for direct access to the US model in Python 3.11–3.14. This is the closest Python alternative to the household API for custom household calculations.',
     pythonPackageCardCopy: 'Call the US model directly from Python if you do not need an HTTP layer.',
     entityGroupsIntro:
       'US households require six entity groups. Each group contains named entities that reference people by name:',
@@ -651,10 +651,11 @@ result = pe.us.calculate_household(
     ],
     # Tax-unit inputs (filing status, etc.)
     tax_unit={"filing_status": "JOINT"},
-    # Household inputs. state_code is essentially always needed.
+    # State selects state rules. Use national SPM thresholds for this example.
     household={"state_code": "TX"},
     # Year determines which parameter values apply.
     year=2026,
+    spm={"geography_kind": "national"},
 )
 
 # Attribute access on the typed result. Group entities (tax_unit, spm_unit,
@@ -699,6 +700,7 @@ result = pe.us.calculate_household(
     tax_unit={"filing_status": "SINGLE"},
     household={"state_code": "CA"},
     year=2026,
+    spm={"geography_kind": "national"},
 )
 
 # Entity sections are attribute access, not dict access.
@@ -737,9 +739,11 @@ reform = {"gov.irs.deductions.standard.amount.SINGLE": 30950}
 
 baseline = pe.us.calculate_household(
     people=people, tax_unit=tax_unit, household=household, year=2026,
+    spm={"geography_kind": "national"},
 )
 reformed = pe.us.calculate_household(
     people=people, tax_unit=tax_unit, household=household, year=2026,
+    spm={"geography_kind": "national"},
     reform=reform,
 )
 
@@ -776,11 +780,10 @@ year = 2026
 # ensure_datasets downloads from HuggingFace on first run, caches locally,
 # and returns a {"<stem>_<year>": Dataset} dict.
 datasets = pe.us.ensure_datasets(
-    datasets=["hf://policyengine/policyengine-us-data/enhanced_cps_2024.h5"],
     years=[year],
     data_folder="./data",
 )
-dataset = datasets[f"enhanced_cps_2024_{year}"]
+dataset = next(iter(datasets.values()))
 
 # pe.us.model is the country model version pinned by this policyengine.py release.
 simulation = Simulation(dataset=dataset, tax_benefit_model_version=pe.us.model)
@@ -798,11 +801,10 @@ year = 2026
 # ensure_datasets downloads from HuggingFace on first run, caches locally,
 # and returns a {"<stem>_<year>": Dataset} dict.
 datasets = pe.uk.ensure_datasets(
-    datasets=["hf://policyengine/policyengine-uk-data/enhanced_frs_2023_24.h5"],
     years=[year],
     data_folder="./data",
 )
-dataset = datasets[f"enhanced_frs_2023_24_{year}"]
+dataset = next(iter(datasets.values()))
 
 # pe.uk.model is the country model version pinned by this policyengine.py release.
 simulation = Simulation(dataset=dataset, tax_benefit_model_version=pe.uk.model)
@@ -986,6 +988,7 @@ result = pe.us.calculate_household(
     tax_unit={"filing_status": "JOINT"},
     household={"state_code": "TX"},
     year=2026,
+    spm={"geography_kind": "national"},
 )
 
 # Person-level sections are lists; group entities are single objects.
@@ -1042,6 +1045,7 @@ for income in employment_incomes:
         tax_unit={"filing_status": "SINGLE"},
         household={"state_code": "CA"},
         year=2026,
+        spm={"geography_kind": "national"},
     )
     rows.append({
         "employment_income": income,
@@ -1050,7 +1054,8 @@ for income in employment_incomes:
         "snap": result.spm_unit.snap,
     })
 
-print(pd.DataFrame(rows).to_string(index=False))`;
+earnings_grid = pd.DataFrame(rows)
+print(earnings_grid.to_string(index=False))`;
   }
 
   return `import pandas as pd
@@ -1077,7 +1082,8 @@ for income in employment_incomes:
         "child_benefit": result.benunit.child_benefit,
     })
 
-print(pd.DataFrame(rows).to_string(index=False))`;
+earnings_grid = pd.DataFrame(rows)
+print(earnings_grid.to_string(index=False))`;
 }
 
 export function getPolicyengineWeightingExample(country) {
@@ -1156,18 +1162,22 @@ export function getPolicyengineTimeSeriesExample(country) {
 from policyengine.core import Simulation
 from policyengine.outputs import ChangeAggregate, ChangeAggregateType
 
-# Ten-year budget window (the scoring convention used by CBO and JCT).
+# Compare household net income over ten years.
 years = list(range(2026, 2036))
 datasets = pe.us.ensure_datasets(
-    datasets=["hf://policyengine/policyengine-us-data/enhanced_cps_2024.h5"],
     years=years,
     data_folder="./data",
 )
 reform = {"gov.irs.deductions.standard.amount.SINGLE": 30950}
 
+datasets_by_year = {dataset.year: dataset for dataset in datasets.values()}
+missing_years = [year for year in years if year not in datasets_by_year]
+if missing_years:
+    raise ValueError(f"Missing datasets for requested years: {missing_years}")
+
 annual_changes = []
 for year in years:
-    dataset = datasets[f"enhanced_cps_2024_{year}"]
+    dataset = datasets_by_year[year]
     baseline = Simulation(dataset=dataset, tax_benefit_model_version=pe.us.model)
     reformed = Simulation(
         dataset=dataset,
@@ -1177,41 +1187,46 @@ for year in years:
     baseline.ensure()
     reformed.ensure()
 
-    budget = ChangeAggregate(
+    income_change = ChangeAggregate(
         baseline_simulation=baseline,
         reform_simulation=reformed,
         variable="household_net_income",
         aggregate_type=ChangeAggregateType.SUM,
     )
-    budget.run()
-    change = budget.result / 1e9
+    income_change.run()
+    change = income_change.result / 1e9
     annual_changes.append((year, change))
     print(f"{year}: \${change:,.1f}B")
 
-budget_total = sum(change for _, change in annual_changes)
+total_change = sum(change for _, change in annual_changes)
 first = annual_changes[0][1]
 last = annual_changes[-1][1]
-cagr = (last / first) ** (1 / (len(years) - 1)) - 1
-print(f"{len(years)}-year total: \${budget_total:,.1f}B")
-print(f"CAGR: {cagr:.2%}")`;
+print(f"{len(years)}-year total: \${total_change:,.1f}B")
+if first > 0 and last >= 0:
+    cagr = (last / first) ** (1 / (len(years) - 1)) - 1
+    print(f"CAGR: {cagr:.2%}")`;
   }
 
   return `import policyengine as pe
 from policyengine.core import Simulation
 from policyengine.outputs import ChangeAggregate, ChangeAggregateType
 
-# The packaged enhanced FRS is uprated through 2030, matching the OBR horizon.
+# Compare household net income over five years.
 years = list(range(2026, 2031))
 datasets = pe.uk.ensure_datasets(
-    datasets=["hf://policyengine/policyengine-uk-data/enhanced_frs_2023_24.h5"],
     years=years,
     data_folder="./data",
 )
 reform = {"gov.hmrc.income_tax.allowances.personal_allowance.amount": 15000}
 
+datasets_by_year = {dataset.year: dataset for dataset in datasets.values()}
+missing_years = [year for year in years if year not in datasets_by_year]
+if missing_years:
+    raise ValueError(f"Missing datasets for requested years: {missing_years}")
+
 annual_changes = []
 for year in years:
-    dataset = datasets[f"enhanced_frs_2023_24_{year}"]
+    dataset = datasets_by_year[year]
     baseline = Simulation(dataset=dataset, tax_benefit_model_version=pe.uk.model)
     reformed = Simulation(
         dataset=dataset,
@@ -1221,23 +1236,24 @@ for year in years:
     baseline.ensure()
     reformed.ensure()
 
-    budget = ChangeAggregate(
+    income_change = ChangeAggregate(
         baseline_simulation=baseline,
         reform_simulation=reformed,
         variable="household_net_income",
         aggregate_type=ChangeAggregateType.SUM,
     )
-    budget.run()
-    change = budget.result / 1e9
+    income_change.run()
+    change = income_change.result / 1e9
     annual_changes.append((year, change))
     print(f"{year}: \u00a3{change:,.1f}bn")
 
-budget_total = sum(change for _, change in annual_changes)
+total_change = sum(change for _, change in annual_changes)
 first = annual_changes[0][1]
 last = annual_changes[-1][1]
-cagr = (last / first) ** (1 / (len(years) - 1)) - 1
-print(f"{len(years)}-year total: \u00a3{budget_total:,.1f}bn")
-print(f"CAGR: {cagr:.2%}")`;
+print(f"{len(years)}-year total: \u00a3{total_change:,.1f}bn")
+if first > 0 and last >= 0:
+    cagr = (last / first) ** (1 / (len(years) - 1)) - 1
+    print(f"CAGR: {cagr:.2%}")`;
 }
 
 export function getPolicyengineMicrosimAlignmentExample(country) {
@@ -1253,7 +1269,7 @@ export function getPolicyengineMicrosimAlignmentExample(country) {
 import policyengine as pe
 from policyengine.core import Simulation
 
-dataset = datasets[f"enhanced_cps_2024_{year}"]
+dataset = next(iter(datasets.values()))
 simulation = Simulation(dataset=dataset, tax_benefit_model_version=pe.us.model)
 simulation.ensure()
 
@@ -1272,7 +1288,7 @@ print(type(simulation.output_dataset.data.household).__name__)`;
 import policyengine as pe
 from policyengine.core import Simulation
 
-dataset = datasets[f"enhanced_frs_2023_24_{year}"]
+dataset = next(iter(datasets.values()))
 simulation = Simulation(dataset=dataset, tax_benefit_model_version=pe.uk.model)
 simulation.ensure()
 
@@ -1282,10 +1298,7 @@ print(type(simulation.output_dataset.data.household).__name__)`;
 
 export function getPolicyengineEconomicImpactExample(country) {
   if (country.id === 'us') {
-    return `# pe.us.economic_impact_analysis currently references a program name that
-# isn't a variable in policyengine-us 1.653.3 (tracked upstream). Compose the
-# same bundle manually with the primitives policyengine.outputs exposes -
-# calculate_decile_impacts + per-program ProgramStatistics.
+    return `# Compose decile impacts, program totals, and inequality from policyengine.outputs.
 import policyengine as pe
 from policyengine.core import Simulation
 from policyengine.outputs import (
@@ -1296,11 +1309,10 @@ from policyengine.outputs import (
 
 year = 2026
 datasets = pe.us.ensure_datasets(
-    datasets=["hf://policyengine/policyengine-us-data/enhanced_cps_2024.h5"],
     years=[year],
     data_folder="./data",
 )
-dataset = datasets[f"enhanced_cps_2024_{year}"]
+dataset = next(iter(datasets.values()))
 
 baseline = Simulation(dataset=dataset, tax_benefit_model_version=pe.us.model)
 reformed = Simulation(
@@ -1340,8 +1352,6 @@ for name, entity, is_tax in [
     programs.append({
         "program_name": name,
         "change": stats.change,
-        "winners": stats.winners,
-        "losers": stats.losers,
     })
 
 import pandas as pd
@@ -1360,11 +1370,10 @@ from policyengine.core import Simulation
 
 year = 2026
 datasets = pe.uk.ensure_datasets(
-    datasets=["hf://policyengine/policyengine-uk-data/enhanced_frs_2023_24.h5"],
     years=[year],
     data_folder="./data",
 )
-dataset = datasets[f"enhanced_frs_2023_24_{year}"]
+dataset = next(iter(datasets.values()))
 
 baseline = Simulation(dataset=dataset, tax_benefit_model_version=pe.uk.model)
 reformed = Simulation(
@@ -1379,7 +1388,7 @@ deciles = analysis.decile_impacts.dataframe[
     ["decile", "baseline_mean", "reform_mean", "absolute_change"]
 ]
 programs = analysis.program_statistics.dataframe[
-    ["program_name", "change", "winners", "losers"]
+    ["program_name", "change"]
 ]
 print(deciles.head().to_string(index=False))
 print(programs.head().to_string(index=False))
@@ -1398,10 +1407,10 @@ print(pd.DataFrame(programs).to_string(index=False))`;
 
   return `# analysis comes from the full reform analysis step above
 programs = analysis.program_statistics.dataframe[
-    ["program_name", "change", "winners", "losers"]
+    ["program_name", "change"]
 ]
 
-print(programs.head())`;
+print(programs.head().to_string(index=False))`;
 }
 
 export function getPolicyengineRegionalExample(country) {
@@ -1412,11 +1421,10 @@ from policyengine.outputs import Aggregate, AggregateType
 
 year = 2026
 datasets = pe.us.ensure_datasets(
-    datasets=["hf://policyengine/policyengine-us-data/enhanced_cps_2024.h5"],
     years=[year],
     data_folder="./data",
 )
-dataset = datasets[f"enhanced_cps_2024_{year}"]
+dataset = next(iter(datasets.values()))
 simulation = Simulation(
     dataset=dataset,
     tax_benefit_model_version=pe.us.model,
@@ -1444,11 +1452,10 @@ from policyengine.outputs import Aggregate, AggregateType
 
 year = 2026
 datasets = pe.uk.ensure_datasets(
-    datasets=["hf://policyengine/policyengine-uk-data/enhanced_frs_2023_24.h5"],
     years=[year],
     data_folder="./data",
 )
-dataset = datasets[f"enhanced_frs_2023_24_{year}"]
+dataset = next(iter(datasets.values()))
 simulation = Simulation(
     dataset=dataset,
     tax_benefit_model_version=pe.uk.model,
@@ -1476,8 +1483,8 @@ export function getPolicyengineTraceExample(country) {
   if (country.id === 'us') {
     return `# The policyengine.py wrapper does not expose the computation-log tracer.
 # When you need step-by-step variable provenance (for debugging or teaching),
-# drop to the country model package directly. The household inputs are the
-# same shape you already pass into calculate_household_impact().
+# drop to the country model package directly. Build a situation dictionary
+# for the country package's Simulation.
 from policyengine_us import Simulation
 
 situation = {
@@ -1535,6 +1542,7 @@ def family_with_children(num_children: int, state: str = "CA", year: int = 2026)
         tax_unit={"filing_status": "JOINT"},
         household={"state_code": state},
         year=year,
+        spm={"geography_kind": "national"},
     )
 
 for n in (0, 2, 4):
@@ -1568,7 +1576,7 @@ export function getPolicyengineMapToAggregationExample(country) {
     return `# map_to_entity has two directions:
 #   1. Source entity is BELOW the target -> rows are summed up into the target.
 #   2. Source entity is ABOVE the target -> values are projected (broadcast) down.
-# (Same-level mapping is not supported today; read the column directly instead.)
+# For same-level access, read the column directly.
 data = simulation.output_dataset.data
 
 # Rule 1 (sum up): SPM-unit SNAP -> household totals
@@ -1598,7 +1606,7 @@ print(household_net_income.head())`;
   return `# map_to_entity has two directions:
 #   1. Source entity is BELOW the target -> rows are summed up into the target.
 #   2. Source entity is ABOVE the target -> values are projected (broadcast) down.
-# (Same-level mapping is not supported today; read the column directly instead.)
+# For same-level access, read the column directly.
 data = simulation.output_dataset.data
 
 # Rule 1 (sum up): benunit UC -> household totals
@@ -1653,22 +1661,15 @@ print(f"Reform EITC: \${reform_eitc / 1e9:.1f}B")`;
 # Pin policyengine-uk explicitly; structural reforms are outside the
 # policyengine.py reproducibility boundary.
 #
-# The UK simulation wrapper calls Reform() with no args and apply(tbs), so
-# the Reform subclass needs __init__ and apply overrides to satisfy both the
-# Reform base signature and the UK wrapper expectations.
+# Pass the Reform class. The UK wrapper applies it to the tax-benefit system.
 from policyengine_uk import Microsimulation
 from policyengine_uk.model_api import Reform
 
 class NeutralizeUC(Reform):
-    def __init__(self):
-        pass
+    def apply(self):
+        self.neutralize_variable("universal_credit")
 
-    def apply(self, tax_benefit_system=None):
-        target = tax_benefit_system if tax_benefit_system is not None else self
-        target.neutralize_variable("universal_credit")
-
-# UK Microsimulation requires an explicit dataset. Point it at the certified
-# HF path - the bundled release manifest tells you which version to use.
+# UK Microsimulation requires an explicit dataset.
 dataset_uri = "hf://policyengine/policyengine-uk-data/enhanced_frs_2023_24.h5"
 baseline = Microsimulation(dataset=dataset_uri)
 reform = Microsimulation(dataset=dataset_uri, reform=NeutralizeUC)
@@ -1759,16 +1760,11 @@ fig.show()`;
 export function getPolicyengineMicrosimVisualizationExample(country) {
   const isUS = country.id === 'us';
   const symbol = isUS ? '$' : '£';
-  const datasetUri = isUS
-    ? 'hf://policyengine/policyengine-us-data/enhanced_cps_2024.h5'
-    : 'hf://policyengine/policyengine-uk-data/enhanced_frs_2023_24.h5';
-  const datasetKey = isUS ? 'enhanced_cps_2024_2026' : 'enhanced_frs_2023_24_2026';
   const model = isUS ? 'pe.us.model' : 'pe.uk.model';
   const ensureCall = isUS ? 'pe.us.ensure_datasets' : 'pe.uk.ensure_datasets';
   const reform = isUS
     ? '{"gov.irs.deductions.standard.amount.SINGLE": 30950}'
     : '{"gov.hmrc.income_tax.allowances.personal_allowance.amount": 15000}';
-  const equivalised = isUS ? 'equivalized' : 'equivalised';
 
   return `import plotly.graph_objects as go
 import policyengine as pe
@@ -1777,11 +1773,10 @@ from policyengine.outputs import calculate_decile_impacts
 
 # Baseline + reform over the calibrated microdata.
 datasets = ${ensureCall}(
-    datasets=["${datasetUri}"],
     years=[2026],
     data_folder="./data",
 )
-dataset = datasets["${datasetKey}"]
+dataset = next(iter(datasets.values()))
 
 baseline = Simulation(dataset=dataset, tax_benefit_model_version=${model})
 reformed = Simulation(
@@ -1796,7 +1791,7 @@ impacts = calculate_decile_impacts(
     reform_simulation=reformed,
     income_variable="household_net_income",
 )
-df = impacts.dataframe.sort_values("decile")
+df = impacts.dataframe.dropna(subset=["absolute_change"]).sort_values("decile")
 
 # App-v2 design tokens:
 #   primary[500] = #319795 (teal) for positive, gray[600] = #4B5563 for negative.
@@ -1807,17 +1802,6 @@ INTER = "Inter, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-seri
 SYMBOL = "${symbol}"
 bar_colors = [PRIMARY if v >= 0 else GRAY for v in df["absolute_change"]]
 bar_labels = [f"{SYMBOL}{v:,.0f}" for v in df["absolute_change"]]
-
-# Title mirrors the app-v2 phrasing.
-mean_change = df["absolute_change"].mean()
-if mean_change == 0:
-    title = "This reform would have no effect on the net income of households on average"
-else:
-    direction = "increase" if mean_change > 0 else "decrease"
-    title = (
-        f"This reform would {direction} the net income of households by "
-        f"{SYMBOL}{abs(mean_change):,.0f} on average"
-    )
 
 fig = go.Figure(
     go.Bar(
@@ -1832,7 +1816,7 @@ fig = go.Figure(
 )
 fig.add_hline(y=0, line=dict(color=GRAY, width=1))
 fig.update_layout(
-    title=dict(text=title, x=0.5, xanchor="center"),
+    title=dict(text="Mean household net income change by income decile", x=0.5, xanchor="center"),
     xaxis=dict(title="Income decile", showgrid=False),
     yaxis=dict(
         title="Absolute change in household income",
@@ -1854,7 +1838,7 @@ fig.show()`;
 export function getPolicyenginePinBundleExample(country) {
   const pkg = country.id === 'us' ? 'policyengine[us]' : 'policyengine[uk]';
   return `# Step 1: pin the exact policyengine.py release in your environment.
-# pip install "${pkg}==4.3.0"
+# pip install "${pkg}==6.20.3"
 
 # Step 2: capture the certified runtime bundle next to every output you save.
 import json
@@ -1881,12 +1865,10 @@ print("dataset:", bundle["dataset_filepath"])`;
 }
 
 export function getPolicyengineManifestExample(country) {
-  const dataPkg =
-    country.id === 'us' ? 'policyengine-us-data' : 'policyengine-uk-data';
   const countryId = country.id;
   return `# policyengine.py exposes two manifest layers.
 #
-# 1. Data build manifest (owned by ${dataPkg}):
+# 1. Data build manifest (from the data release):
 #      records which raw inputs, calibration targets, and country-model version
 #      produced the artifact bytes. This is the provenance record for the data.
 #
@@ -1910,7 +1892,7 @@ print("certified model version:", country_manifest.certification.certified_for_m
 print("data build_id:", country_manifest.certified_data_artifact.build_id)
 print("compatibility basis:", country_manifest.certification.compatibility_basis)
 
-# The data build manifest lives in the country *-data repo. The fetch can fail
+# The data build manifest lives with the data release. The fetch can fail
 # offline or when the manifest has not yet been published for a build.
 try:
     data_manifest = get_data_release_manifest("${countryId}")
@@ -1927,66 +1909,67 @@ export function getPolicyengineTraceCliExample(country) {
 # 1. Print the bundled country release manifest (works offline).
 policyengine release-manifest ${cid}
 
-# 2. Emit a bundle TRO to a file (requires the data release manifest to be
-#    fetchable; falls back to DataReleaseManifestUnavailableError otherwise).
+# 2. Emit a bundle TRO to a file. If the data build manifest is unavailable,
+#    the TRO uses the dataset hash from the bundled manifest.
 policyengine trace-tro ${cid} --out ${cid}.trace.tro.jsonld
 
-# 3. Validate any TRO against the shipped JSON Schema (needs the jsonschema
-#    extra: pip install "policyengine[${cid}]" jsonschema).
+# 3. Validate the TRO against the shipped JSON Schema.
 policyengine trace-tro-validate ${cid}.trace.tro.jsonld`;
 }
 
 export function getPolicyengineSimulationTroExample(country) {
   const cid = country.id;
+  const reformPath = cid === 'us'
+    ? 'gov.irs.credits.ctc.amount.adult_dependent'
+    : 'gov.hmrc.income_tax.allowances.personal_allowance.amount';
+  const reformValue = cid === 'us' ? 1000 : 15000;
   return `# Per-simulation TRO: chain a bundle TRO to the reform and the results
 # payload for the run. The composition pins three artifacts by sha256:
-#   - bundle TRO (hashed, plus a canonical bundle_tro_url anchor)
+#   - bundle TRO (plus its canonical URL when present)
 #   - reform JSON
 #   - results JSON
 # A verifier can fetch bundle_tro_url, recompute its sha256, and confirm the
 # chain without trusting the caller.
 import json
+from importlib.resources import files
 from pathlib import Path
 
 from policyengine.provenance.trace import (
     build_simulation_trace_tro,
+    canonical_json_bytes,
     extract_bundle_tro_reference,
     serialize_trace_tro,
 )
 
-# Load a bundle TRO you generated earlier (or the one shipped with the
-# release at src/policyengine/data/release_manifests/\${cid}.trace.tro.jsonld).
-bundle_tro = json.loads(Path("${cid}.trace.tro.jsonld").read_text())
+# Load the bundle TRO shipped in the installed release.
+bundle_file = files("policyengine").joinpath("data", "bundle", "${cid}.trace.tro.jsonld")
+bundle_tro = json.loads(bundle_file.read_text(encoding="utf-8"))
 
 reference = extract_bundle_tro_reference(bundle_tro)
 print("bundle fingerprint:", reference["fingerprint"][:16], "...")
 print("policyengine version:", reference["policyengine_version"])
 
-# Whatever produced this analysis - just a dict the verifier can rehash.
-results_payload = {
-    "decile_impacts": [
-        {"decile": 1, "absolute_change": 12.5},
-        {"decile": 5, "absolute_change": 48.1},
-        {"decile": 10, "absolute_change": 91.3},
-    ],
-    "baseline_gini": 0.784,
-    "reform_gini": 0.782,
-}
-reform_payload = {"gov.irs.credits.ctc.amount.adult_dependent": 1000}
+# A synthetic payload illustrates how the TRO records results.
+results_payload = {"example": "Synthetic results"}
+reform_payload = {"${reformPath}": ${reformValue}}
 
 sim_tro = build_simulation_trace_tro(
     bundle_tro=bundle_tro,
     results_payload=results_payload,
     reform_payload=reform_payload,
-    reform_name="CTC adult-dependent +$1,000",
-    simulation_id="ctc-adult-dep-1000",
-    bundle_tro_url=(
+    simulation_id="${cid}-example-reform",
+    bundle_tro_url=reference["self_url"] or (
         "https://raw.githubusercontent.com/PolicyEngine/policyengine.py/"
-        "v4.0.0/src/policyengine/data/release_manifests/${cid}.trace.tro.jsonld"
+        f"{reference['policyengine_version']}/src/policyengine/data/bundle/${cid}.trace.tro.jsonld"
     ),
 )
-Path("${cid}.simulation.trace.tro.jsonld").write_bytes(serialize_trace_tro(sim_tro))
-print("wrote simulation TRO")`;
+output_dir = Path("outputs") / "${cid}-simulation-tro"
+output_dir.mkdir(parents=True, exist_ok=True)
+(output_dir / "reform.json").write_bytes(canonical_json_bytes(reform_payload))
+(output_dir / "results.json").write_bytes(canonical_json_bytes(results_payload))
+tro_path = output_dir / "${cid}.simulation.trace.tro.jsonld"
+tro_path.write_bytes(serialize_trace_tro(sim_tro))
+print("wrote simulation TRO to", tro_path)`;
 }
 
 export function getPolicyengineTraceExportExample(country) {
@@ -1994,17 +1977,14 @@ export function getPolicyengineTraceExportExample(country) {
   return `# TRACE is a standards-based JSON-LD export layer on top of the internal
 # manifests. Use it when you need to cite a run in a paper, submit to an audit,
 # or share provenance across tools that do not read PolicyEngine manifests
-# directly. A full TRO requires BOTH the country runtime bundle and the data
-# build manifest; when the data manifest has not been published for a release,
-# fall back to emitting the runtime bundle alone so at least the runtime side
-# is provenance-tracked.
+# directly. If the data build manifest is unavailable, the TRO still pins
+# the certified dataset hash from the bundled runtime manifest.
 #
 # The CLI is the easiest path:
 #   policyengine trace-tro ${cid} --out ${cid}.trace.tro.jsonld
 #
 # From Python:
 from pathlib import Path
-import json
 
 from policyengine.provenance.manifest import (
     DataReleaseManifestUnavailableError,
@@ -2024,14 +2004,11 @@ try:
     data_manifest = get_data_release_manifest("${cid}")
 except DataReleaseManifestUnavailableError as error:
     print("data manifest unavailable:", error)
-    Path("outputs/release_bundle.json").write_text(
-        json.dumps(country_manifest.model_dump(mode="json"), indent=2, default=str)
-    )
-    print("wrote runtime-only bundle to outputs/release_bundle.json")
-else:
-    tro = build_trace_tro_from_release_bundle(country_manifest, data_manifest)
-    Path("outputs/trace.tro.jsonld").write_bytes(serialize_trace_tro(tro))
-    print("wrote TRO to outputs/trace.tro.jsonld")
+    data_manifest = None
+
+tro = build_trace_tro_from_release_bundle(country_manifest, data_manifest)
+Path("outputs/trace.tro.jsonld").write_bytes(serialize_trace_tro(tro))
+print("wrote TRO to outputs/trace.tro.jsonld")
 
 print("country:", "${cid}")`;
 }

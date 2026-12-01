@@ -51,7 +51,7 @@ const ANALYSIS_TOPICS = [
   { id: 'outputs', label: 'Entity outputs' },
   { id: 'metrics', label: 'Weights and totals' },
   { id: 'reforms', label: 'Baseline vs reform' },
-  { id: 'regions', label: 'Regions and budgets' },
+  { id: 'regions', label: 'Regions and years' },
   { id: 'visualization', label: 'Decile impact chart' },
 ];
 
@@ -60,12 +60,6 @@ const REPRODUCIBILITY_TOPICS = [
   { id: 'manifests', label: 'Two-manifest architecture' },
   { id: 'trace', label: 'TRACE export' },
 ];
-
-const ZONE_ASSET_PREFIX = process.env.NEXT_PUBLIC_ZONE_ASSET_PREFIX ?? '';
-
-function zoneAssetPath(path) {
-  return `${ZONE_ASSET_PREFIX}${path}`;
-}
 
 const US_ENTITY_ROWS = [
   { entity: 'person', scope: 'Individual', examples: 'employment_income, age, is_disabled' },
@@ -300,8 +294,8 @@ export default function PythonDocsContent({ country }) {
           language: 'python',
           code: getPolicyengineHouseholdImpactExample(country),
           output: isUS
-            ? 'Net income: $51,261\nEITC: $5,454\nSNAP: $3,205'
-            : 'Net income: £43,338\nChild benefit: £2,328\nUniversal credit: £15,639',
+            ? 'Net income: $51,313\nEITC: $5,454\nSNAP: $3,234'
+            : 'Net income: £42,621\nChild benefit: £2,337\nUniversal credit: £14,662',
         },
       ],
     },
@@ -315,8 +309,8 @@ export default function PythonDocsContent({ country }) {
           language: 'python',
           code: getPolicyengineHouseholdAxisExample(country),
           output: isUS
-            ? 'person axis: 4\ntax_unit axis: 1\nspm_unit axis: 1\nhousehold axis: 1\n40000.0\n5454.2958984375\n51260.765625'
-            : 'person axis: 4\nbenunit axis: 1\nhousehold axis: 1\n30000.0\n15638.638671875\n43179.34375',
+            ? 'person axis: 4\ntax_unit axis: 1\nspm_unit axis: 1\nhousehold axis: 1\n40000.0\n5454.2958984375\n51313.08203125'
+            : 'person axis: 4\nbenunit axis: 1\nhousehold axis: 1\n30000.0\n14662.0205078125\n42291.01953125',
         },
       ],
     },
@@ -330,50 +324,13 @@ export default function PythonDocsContent({ country }) {
           language: 'python',
           code: getPolicyengineHouseholdOutputExample(country),
           output: isUS
-            ? '50000.0\n3820.0\n9297.859375'
-            : '3486.0\n457.47265625\n25418.0234375',
+            ? '50000.0\n3820.0\n9295.1005859375'
+            : '3486.0\n6283.021484375\n31322.62109375',
         },
         {
           title: 'map_to_entity aggregation rules',
           language: 'python',
           code: getPolicyengineMapToAggregationExample(country),
-          output: isUS
-            ? `         weight         snap
-0      0.000000     0.000000
-1  94409.679688  6588.717773
-2      0.000000  2169.539795
-3      0.000000     0.000000
-4      0.000000     0.000000
-         weight  household_income_decile
-0      0.000000                        8
-1      0.000000                        8
-2      0.000000                        8
-3      0.000000                        8
-4  94409.679688                        1
-0    162787.765625
-1     13163.706055
-2     14824.270508
-3    144380.109375
-4    157499.937500
-Name: household_net_income, dtype: float32`
-            : `       weight  universal_credit
-0  808.091309               0.0
-1  166.748154               0.0
-2  467.949768               0.0
-3  181.570221               0.0
-4  515.411926               0.0
-       weight  household_income_decile
-0  808.091309                        3
-1  166.748154                        1
-2  166.748154                        1
-3  166.748154                        1
-4  166.748154                        1
-0     22852.031250
-1     29921.960938
-2    102740.921875
-3     33344.003906
-4     34987.277344
-Name: household_net_income, dtype: float32`,
         },
       ],
     },
@@ -388,17 +345,17 @@ Name: household_net_income, dtype: float32`,
           code: getPolicyengineHouseholdVariationExample(country),
           output: isUS
             ? ` employment_income  household_net_income        eitc        snap
-                 0          23577.558594    0.000000 5999.688965
-             20000          43031.523438 7316.000000 3122.389160
-             40000          44129.781250 3923.233887    0.000000
-             60000          53378.671875    0.000000    0.000000
-             80000          66329.710938    0.000000    0.000000`
+                 0          24279.585938    0.000000 6680.165039
+             20000          43067.441406 7316.000000 3149.165039
+             40000          44403.710938 3923.233887    0.000000
+             60000          55664.906250    0.000000    0.000000
+             80000          68616.531250    0.000000    0.000000`
             : ` employment_income  hbai_household_net_income  universal_credit  child_benefit
-                 0               25323.000000      22994.845703    2328.155273
-             10000               33527.589844      21199.433594    2328.155273
-             20000               37091.406250      16843.654297    2328.155273
-             30000               40331.406250      12883.655273    2328.155273
-             40000               43571.406250       8923.654297    2328.155273`,
+                 0               25573.000000      22985.599609    2337.399902
+             10000               34298.957031      21711.558594    2337.399902
+             20000               37862.777344      17355.781250    2337.399902
+             30000               41102.777344      13395.780273    2337.399902
+             40000               44342.777344       9435.780273    2337.399902`,
         },
       ],
     },
@@ -413,7 +370,7 @@ Name: household_net_income, dtype: float32`,
           code: getPolicyengineProgrammaticSituationExample(country),
           output: isUS
             ? '0 children: CTC = $0\n2 children: CTC = $4,400\n4 children: CTC = $8,800'
-            : '0 children: child benefit = £0\n2 children: child benefit = £2,328\n4 children: child benefit = £4,183',
+            : '0 children: child benefit = £0\n2 children: child benefit = £2,337\n4 children: child benefit = £4,199',
         },
       ],
     },
@@ -432,9 +389,6 @@ Name: household_net_income, dtype: float32`,
           title: 'Structural reform escape hatch (country package)',
           language: 'python',
           code: getPolicyengineStructuralReformExample(country),
-          output: isUS
-            ? 'Baseline EITC: $62.3B\nReform EITC: $0.0B'
-            : 'Baseline UC: £82.2bn\nReform UC: £0.0bn',
         },
       ],
     },
@@ -476,24 +430,24 @@ Name: household_net_income, dtype: float32`,
     eitc_phased_in<2026, (default)> = [664.]
       eitc_maximum<2026, (default)> = [664.]
       eitc_phase_in_rate<2026, (default)> = [0.0765]
-      filer_adjusted_earnings<2026, (default)> = [50000.]
+      eitc_earned_income<2026, (default)> = [50000.]
     eitc_reduction<2026, (default)> = [2994.21]
-      filer_adjusted_earnings<2026, (default)> = [50000.]
+      eitc_earned_income<2026, (default)> = [50000.]
       adjusted_gross_income<2026, (default)> = [50000.]
       eitc_phase_out_start<2026, (default)> = [10860.]
       eitc_phase_out_rate<2026, (default)> = [0.0765]
     tax_unit_is_required_to_file<2026, (default)> = [ True]
-      ...
     ...`
             : `  universal_credit<2026, (default)> = [0.]
-    would_claim_uc<2026, (default)> = [ True]
-    universal_credit_pre_benefit_cap<2026, (default)> = [0.]
+    claims_universal_credit<2026, (default)> = [ True]
       would_claim_uc<2026, (default)> = [ True]
-      uc_maximum_amount<2026, (default)> = [5079.1323]
-      uc_income_reduction<2026, (default)> = [5079.1323]
-    benefit_cap_reduction<2026, (default)> = [0.]
-      child_benefit<2026, (default)> = [0.]
-      ...`,
+      claims_uc_at_legacy_closure<2026, (default)> = [False]
+    universal_credit_pre_benefit_cap<2026, (default)> = [0.]
+      claims_universal_credit<2026, (default)> = [ True]
+      uc_maximum_amount<2026, (default)> = [5098.8]
+      uc_income_reduction<2026, (default)> = [5098.8]
+      forgoes_universal_credit_for_tax_free_childcare<2026, (default)> = [False]
+    ...`,
         },
       ],
     },
@@ -508,12 +462,6 @@ Name: household_net_income, dtype: float32`,
             : 'Household net income and universal credit by employment income',
           language: 'python',
           code: getPolicyengineVisualizationExample(country),
-          outputImage: isUS
-            ? zoneAssetPath('/python-guide/us-variation-chart.png')
-            : zoneAssetPath('/python-guide/uk-variation-chart.png'),
-          outputImageAlt: isUS
-            ? 'US household net income and EITC by employment income'
-            : 'UK household net income and universal credit by employment income',
         },
       ],
     },
@@ -529,25 +477,12 @@ Name: household_net_income, dtype: float32`,
           title: `${country.adjective} dataset-backed simulation`,
           language: 'python',
           code: getPolicyengineDatasetExample(country),
-          output: isUS
-            ? `         weight  household_net_income  household_tax
-0      0.000000         162787.765625   49123.687500
-1  94409.679688          13163.706055   -1462.839600
-2      0.000000          14824.270508       0.000000
-3      0.000000         144380.109375   33226.578125
-4      0.000000         157499.937500   31022.513672`
-            : `       weight  household_net_income  household_tax
-0  808.091309          22852.031250    3373.469727
-1  166.748154          29921.960938    4778.160645
-2  467.949768         102740.921875   74814.242188
-3  181.570221          33344.003906    5540.328613
-4  515.411926          34987.277344    5446.388184`,
         },
         {
           title: 'Old Microsimulation mental model -> new Simulation mental model',
           language: 'python',
           code: getPolicyengineMicrosimAlignmentExample(country),
-          output: isUS ? 'us-4.0.0\nMicroDataFrame' : 'uk-4.0.0\nMicroDataFrame',
+          output: isUS ? 'us-6.20.3\nMicroDataFrame' : 'uk-6.20.3\nMicroDataFrame',
         },
       ],
     },
@@ -560,69 +495,16 @@ Name: household_net_income, dtype: float32`,
           title: 'Inspect entity axes in the output dataset',
           language: 'python',
           code: getPolicyengineAxisExample(country),
-          output: isUS
-            ? `{'person': 101384, 'tax_unit': 56658, 'spm_unit': 43134, 'household': 41314}
-person variables: ['employment_income', 'ssi', 'medicare_cost']
-tax-unit variables: ['income_tax', 'state_income_tax', 'eitc']
-household variables: ['household_net_income', 'household_tax']`
-            : `{'person': 115710, 'benunit': 61898, 'household': 53508}
-person variables: ['employment_income', 'income_tax']
-benunit variables: ['universal_credit', 'child_benefit']
-household variables: ['household_net_income', 'household_tax']`,
         },
         {
           title: 'Map outputs between entities',
           language: 'python',
           code: getPolicyengineMappingExample(country),
-          output: isUS
-            ? `         weight         snap
-0      0.000000     0.000000
-1  94409.679688  6588.717773
-2      0.000000  2169.539795
-3      0.000000     0.000000
-4      0.000000     0.000000
-         weight  household_tax
-0      0.000000     49123.6875
-1      0.000000     49123.6875
-2      0.000000     49123.6875
-3      0.000000     49123.6875
-4  94409.679688     -1462.8396`
-            : `       weight  universal_credit
-0  808.091309               0.0
-1  166.748154               0.0
-2  467.949768               0.0
-3  181.570221               0.0
-4  515.411926               0.0
-       weight  household_net_income
-0  808.091309          22852.031250
-1  166.748154          29921.960938
-2  166.748154          29921.960938
-3  166.748154          29921.960938
-4  166.748154          29921.960938`,
         },
         {
           title: 'Work with tabular outputs and plain pandas',
           language: 'python',
           code: getPolicyenginePandasExample(country),
-          output: isUS
-            ? `         weight  household_net_income  household_weight
-0      0.000000         162787.765625          0.000000
-1  94409.679688          13163.706055      94409.679688
-2      0.000000          14824.270508          0.000000
-3      0.000000         144380.109375          0.000000
-4      0.000000         157499.937500          0.000000
-MicroSeries mean: $190,730
-Plain pandas mean (unweighted): $20,883,836
-Manual pandas mean: $190,730`
-            : `       weight  household_net_income  household_weight
-0  808.091309          22852.031250        808.091309
-1  166.748154          29921.960938        166.748154
-2  467.949768         102740.921875        467.949768
-3  181.570221          33344.003906        181.570221
-4  515.411926          34987.277344        515.411926
-MicroSeries mean: £53,816
-Plain pandas mean (unweighted): £67,797
-Manual pandas mean: £53,816`,
         },
       ],
     },
@@ -635,37 +517,16 @@ Manual pandas mean: £53,816`,
           title: 'Weighted sums and means',
           language: 'python',
           code: getPolicyengineWeightingExample(country),
-          output: isUS
-            ? 'MicroSeries\nWeighted total EITC: $62.3B\nWeighted mean EITC: $319'
-            : 'MicroSeries\nWeighted total UC: £82.2bn\nWeighted mean UC: £2,305',
         },
         {
           title: 'Compute a top-line aggregate',
           language: 'python',
           code: getPolicyengineAggregateExample(country),
-          output: isUS ? 'Total EITC: $62.3B' : 'Total universal credit: £82.2bn',
         },
         {
           title: 'Person-level program enrollment',
           language: 'python',
           code: getPolicyengineEnrollmentExample(country),
-          output: isUS
-            ? `SNAP recipients: 61,687,344
-Children in SNAP units: 15,868,462
-          snap  is_child  person_weight
-0     0.000000     False       0.000000
-1     0.000000     False       0.000000
-2     0.000000      True       0.000000
-3     0.000000      True       0.000000
-4  6588.717773     False   94409.679688`
-            : `People with UC entitlement: 13,366,974
-Children with UC entitlement: 5,890,033
-   universal_credit  is_child  person_weight
-0               0.0     False     808.091309
-1               0.0      True     166.748154
-2               0.0      True     166.748154
-3               0.0     False     166.748154
-4               0.0     False     166.748154`,
         },
       ],
     },
@@ -678,103 +539,41 @@ Children with UC entitlement: 5,890,033
           title: 'Full reform analysis workflow',
           language: 'python',
           code: getPolicyengineEconomicImpactExample(country),
-          output: isUS
-            ? ` decile  baseline_mean  reform_mean  absolute_change
-      1   -9249.685951 -9070.988891       178.697060
-      2   17137.479529 17164.445664        26.966135
-      3   31090.281789 31403.339569       313.057780
-      4   49172.217449 49846.434791       674.217342
-      5   69417.956212 70476.013552      1058.057340
-        program_name        change      winners       losers
-          income_tax -1.012413e+11 1.403724e+08 1.947391e+08
-employee_payroll_tax  0.000000e+00 1.950783e+08 1.950783e+08
-                snap  0.000000e+00 0.000000e+00 0.000000e+00
-                eitc  0.000000e+00 0.000000e+00 0.000000e+00
-                 ctc  0.000000e+00 0.000000e+00 0.000000e+00
-baseline Gini: 0.7840, reform Gini: 0.7823`
-            : ` decile  baseline_mean  reform_mean  absolute_change
-      1    9846.328747  9872.733765        26.405018
-      2   18724.772391 18941.946284       217.173892
-      3   24407.138287 24685.500516       278.362228
-      4   29346.524286 29728.469358       381.945071
-      5   34227.475778 34687.093572       459.617794
-      program_name        change      winners       losers
-        income_tax -2.177037e+10 3.116015e+07 7.120972e+07
-national_insurance  0.000000e+00 7.120972e+07 7.120972e+07
-               vat  0.000000e+00 3.197526e+07 3.197526e+07
-       council_tax  0.000000e+00 3.197526e+07 3.197526e+07
-  universal_credit -6.150505e+08 0.000000e+00 2.326434e+06
-baseline Gini: 0.3170, reform Gini: 0.3167`,
         },
         {
           title: 'Inspect program statistics',
           language: 'python',
           code: getPolicyengineProgramExample(country),
-          output: isUS
-            ? `        program_name        change      winners       losers
-          income_tax -1.012413e+11 1.403724e+08 1.947391e+08
-employee_payroll_tax  0.000000e+00 1.950783e+08 1.950783e+08
-                snap  0.000000e+00 0.000000e+00 0.000000e+00
-                eitc  0.000000e+00 0.000000e+00 0.000000e+00
-                 ctc  0.000000e+00 0.000000e+00 0.000000e+00`
-            : `      program_name        change      winners       losers
-        income_tax -2.177037e+10 3.116015e+07 7.120972e+07
-national_insurance  0.000000e+00 7.120972e+07 7.120972e+07
-               vat  0.000000e+00 3.197526e+07 3.197526e+07
-       council_tax  0.000000e+00 3.197526e+07 3.197526e+07
-  universal_credit -6.150505e+08 0.000000e+00 2.326434e+06`,
         },
       ],
     },
     regions: {
-      title: 'Regional analysis and budget windows live in the same workflow',
+      title: 'Compare regions and years',
       body: isUS
-        ? 'In v4, regional breakdowns are just filter_variable + filter_variable_eq on any Aggregate or ChangeAggregate. state_code is an Enum variable on every household. Budget scoring typically runs over a 10-year window to match CBO and JCT conventions - use ChangeAggregate inside a year loop.'
-        : 'In v4, regional breakdowns are just filter_variable + filter_variable_eq on any Aggregate or ChangeAggregate. region is an Enum variable on every UK household. The packaged enhanced FRS is uprated through 2030, matching the OBR five-year forecast horizon.',
+        ? 'Use filter_variable and filter_variable_eq on an Aggregate or ChangeAggregate to compare regions. state_code is an Enum variable on every household. Use ChangeAggregate in a year loop to compare household net income over time.'
+        : 'Use filter_variable and filter_variable_eq on an Aggregate or ChangeAggregate to compare regions. region is an Enum variable on every UK household. Use ChangeAggregate in a year loop to compare household net income through 2030.',
       blocks: [
         {
           title: `${country.adjective} regional analysis`,
           language: 'python',
           code: getPolicyengineRegionalExample(country),
-          output: isUS ? 'California EITC: $10.6B' : 'London universal credit: £13.5bn',
         },
         {
-          title: isUS ? '10-year budget window with CAGR' : 'Five-year OBR-style window with CAGR',
+          title: isUS ? 'Ten-year change in household net income' : 'Five-year change in household net income',
           language: 'python',
           code: getPolicyengineTimeSeriesExample(country),
-          output: isUS
-            ? `# A 10-year US run takes ~30 minutes and is memory-heavy; on a laptop with
-# less than 16 GB of RAM, downsample to cps_small_2024 or shorten the window.
-# Indicative shape (exact numbers depend on dataset version):
-2026: ~$100B
-2035: ~$115B
-10-year total: ~$1,100B
-CAGR: ~0.2% - 1.5%`
-            : `2026: £21.1bn
-2027: £21.7bn
-2028: £22.3bn
-2029: £22.9bn
-2030: £23.5bn
-5-year total: £111.5bn
-CAGR: 2.68%`,
         },
       ],
     },
     visualization: {
       title: 'Chart the distributional impact',
       body:
-        'Once a baseline and reform simulation are in hand, decile-level outputs go straight into Plotly. The bar chart below is the mean change in household net income by income decile - the standard distributional visualisation for policy analysis.',
+        'Plot the mean change in household net income by income decile using the baseline and reform simulations.',
       blocks: [
         {
           title: 'Decile impact chart (mean change in household net income)',
           language: 'python',
           code: getPolicyengineMicrosimVisualizationExample(country),
-          outputImage: isUS
-            ? zoneAssetPath('/python-guide/us-decile-impacts-chart.png')
-            : zoneAssetPath('/python-guide/uk-decile-impacts-chart.png'),
-          outputImageAlt: isUS
-            ? 'US mean change in household net income by income decile under the reform'
-            : 'UK mean change in household net income by income decile under the reform',
         },
       ],
     },
@@ -791,41 +590,41 @@ CAGR: 2.68%`,
           language: 'python',
           code: getPolicyenginePinBundleExample(country),
           output: isUS
-            ? `bundle_id: us-4.0.0
+            ? `bundle_id: us-6.20.3
 country: us
-model: policyengine-us 1.653.3
-data: policyengine-us-data 1.73.0
-dataset: ./data/enhanced_cps_2024_year_2026.h5`
-            : `bundle_id: uk-4.0.0
+model: policyengine-us 2.2.2
+data: microcosm-data 0.1.0
+dataset: ./data/populace_us_2024_year_2026.h5`
+            : `bundle_id: uk-6.20.3
 country: uk
-model: policyengine-uk 2.88.0
-data: policyengine-uk-data 1.40.4
-dataset: ./data/enhanced_frs_2023_24_year_2026.h5`,
+model: policyengine-uk 2.179.2
+data: microcosm-data 0.1.0
+dataset: ./data/microcosm_uk_2024_25_year_2026.h5`,
         },
       ],
     },
     manifests: {
       title: 'Two manifest layers: data build and certified runtime',
       body:
-        'policyengine.py separates two responsibilities. The data build manifest is owned by the country *-data repo and records how the artifact bytes were produced (raw inputs, calibration targets, model version used in the build). The certified runtime bundle is owned by policyengine.py and records which model + data pair are supported together at runtime. The certification check is explicit: a model version may reuse an existing data artifact only if its data_build_fingerprint matches the one the data was built against. Mismatches are a hard failure, not a warning.',
+        'policyengine.py separates two responsibilities. The data build manifest accompanies the data release and records how the artifact bytes were produced (raw inputs, calibration targets, model version used in the build). The certified runtime bundle is owned by policyengine.py and records which model + data pair are supported together at runtime. The certification check is explicit: the bundled manifest records the compatibility basis for a model and data artifact. The runtime rejects incompatible model and data builds.',
       blocks: [
         {
           title: 'Load and verify both manifests',
           language: 'python',
           code: getPolicyengineManifestExample(country),
           output: isUS
-            ? `runtime bundle: us-4.0.0
-certified dataset: enhanced_cps_2024
-certified model version: 1.653.3
-data build_id: policyengine-us-data-1.73.0
-compatibility basis: matching_data_build_fingerprint
-data manifest unavailable: No data release manifest was published for this data package.`
-            : `runtime bundle: uk-4.0.0
-certified dataset: enhanced_frs_2023_24
-certified model version: 2.88.0
-data build_id: policyengine-uk-data-1.40.4
-compatibility basis: matching_data_build_fingerprint
-data manifest unavailable: No data release manifest was published for this data package.`,
+            ? `runtime bundle: us-6.20.3
+certified dataset: populace_us_2024
+certified model version: 2.2.2
+data build_id: populace-us-2024-spm-20260915
+compatibility basis: legacy_compatible_model_package
+data manifest unavailable: Could not fetch the data release manifest from Hugging Face.`
+            : `runtime bundle: uk-6.20.3
+certified dataset: microcosm_uk_2024_25
+certified model version: 2.179.2
+data build_id: uk-frs-calibration-attempt-20261122T100732Z-b891aa69
+compatibility basis: built_with_model_package
+data manifest unavailable: Could not fetch the data release manifest from Hugging Face.`,
         },
       ],
     },
@@ -837,7 +636,7 @@ data manifest unavailable: No data release manifest was published for this data 
         {
           term: 'Bundle TRO',
           definition:
-            'Composition pins 4 artifacts by sha256 - the bundle manifest, the data release manifest, the certified dataset, and the country model wheel (resolved from PyPI when not in the bundled manifest). Use to cite the model + data pair itself.',
+            'The composition pins the bundle manifest and certified dataset by SHA-256. It includes the data release manifest and country model wheel hashes when available.',
         },
         {
           term: 'Simulation TRO',
@@ -847,7 +646,7 @@ data manifest unavailable: No data release manifest was published for this data 
         {
           term: 'pe:* namespace',
           definition:
-            'PolicyEngine-specific metadata on the Performance node: pe:certifiedForModelVersion, pe:compatibilityBasis (exact_build_model_version | matching_data_build_fingerprint | legacy_compatible_model_package), pe:builtWithModelVersion, pe:dataBuildId, pe:certifiedBy. pe:emittedIn is "local" or "github-actions"; CI runs additionally carry pe:ciRunUrl, pe:ciGitSha, pe:ciGitRef.',
+            'PolicyEngine-specific metadata on the Performance node: pe:certifiedForModelVersion, pe:compatibilityBasis (exact_build_model_version | matching_data_build_fingerprint | legacy_compatible_model_package | built_with_model_package), pe:builtWithModelVersion, pe:dataBuildId, pe:certifiedBy. pe:emittedIn is "local" or "github-actions"; CI runs additionally carry pe:ciRunUrl, pe:ciGitSha, pe:ciGitRef.',
         },
         {
           term: 'TROv vocabulary',
@@ -861,11 +660,11 @@ data manifest unavailable: No data release manifest was published for this data 
           language: 'python',
           code: getPolicyengineTraceExportExample(country),
           output: isUS
-            ? `data manifest unavailable: No data release manifest was published for this data package.
-wrote runtime-only bundle to outputs/release_bundle.json
+            ? `data manifest unavailable: Could not fetch the data release manifest from Hugging Face.
+wrote TRO to outputs/trace.tro.jsonld
 country: us`
-            : `data manifest unavailable: No data release manifest was published for this data package.
-wrote runtime-only bundle to outputs/release_bundle.json
+            : `data manifest unavailable: Could not fetch the data release manifest from Hugging Face.
+wrote TRO to outputs/trace.tro.jsonld
 country: uk`,
         },
         {
@@ -873,39 +672,26 @@ country: uk`,
           language: 'bash',
           code: getPolicyengineTraceCliExample(country),
           output: isUS
-            ? `# policyengine release-manifest us  (first 5 lines)
+            ? `# policyengine release-manifest us (excerpt)
 {
-  "bundle_id": "us-4.0.0",
+  "bundle_id": "us-6.20.3",
   "certification": {
     "built_with_model_git_sha": null,
-    "built_with_model_version": "1.647.0",
+    "built_with_model_version": "2.2.1",
     ...
 
-# policyengine trace-tro us --out us.trace.tro.jsonld
-# (fails today because the policyengine-us-data release manifest is not yet
-# published to HF for version 1.73.0; from CI with a published manifest the
-# command writes a ~6KB JSON-LD file.)
-policyengine.provenance.manifest.DataReleaseManifestUnavailableError:
-  No data release manifest was published for this data package.
-
-# policyengine trace-tro-validate us.trace.tro.jsonld  (against a TRO
-# generated in CI or from the bundled release_manifests/us.trace.tro.jsonld)
+# policyengine trace-tro us --out us.trace.tro.jsonld writes the file.
+# policyengine trace-tro-validate us.trace.tro.jsonld
 ok: us.trace.tro.jsonld`
-            : `# policyengine release-manifest uk  (first 5 lines)
+            : `# policyengine release-manifest uk (excerpt)
 {
-  "bundle_id": "uk-4.0.0",
+  "bundle_id": "uk-6.20.3",
   "certification": {
     "built_with_model_git_sha": null,
-    "built_with_model_version": "2.88.0",
+    "built_with_model_version": "2.179.2",
     ...
 
-# policyengine trace-tro uk --out uk.trace.tro.jsonld
-# (fails today because the policyengine-uk-data release manifest is private
-# and not yet published; set HUGGING_FACE_TOKEN or rely on CI-generated TROs.)
-policyengine.provenance.manifest.DataReleaseManifestUnavailableError:
-  Could not fetch the data release manifest from Hugging Face. If this
-  country uses a private data repo, set HUGGING_FACE_TOKEN.
-
+# policyengine trace-tro uk --out uk.trace.tro.jsonld writes the file.
 # policyengine trace-tro-validate uk.trace.tro.jsonld
 ok: uk.trace.tro.jsonld`,
         },
@@ -914,14 +700,12 @@ ok: uk.trace.tro.jsonld`,
           language: 'python',
           code: getPolicyengineSimulationTroExample(country),
           output: isUS
-            ? `bundle fingerprint: 9bec29b98c8189fe ...
-policyengine version: 4.0.0
-wrote simulation TRO`
-            : `# UK requires a published / CI-generated bundle TRO first
-# (the bundled manifest omits the dataset sha256 for the private repo).
-bundle fingerprint: <bundle sha256 prefix> ...
-policyengine version: 4.0.0
-wrote simulation TRO`,
+            ? `bundle fingerprint: 118807f5c952887c ...
+policyengine version: 6.20.3
+wrote simulation TRO to outputs/us-simulation-tro/us.simulation.trace.tro.jsonld`
+            : `bundle fingerprint: f34bc3199e85dbb3 ...
+policyengine version: 6.20.3
+wrote simulation TRO to outputs/uk-simulation-tro/uk.simulation.trace.tro.jsonld`,
         },
       ],
     },
@@ -1078,8 +862,8 @@ wrote simulation TRO`,
               language="python"
               title="Inspect the certified runtime bundle"
               output={isUS
-                ? `{'bundle_id': 'us-4.0.0', 'country_id': 'us', 'policyengine_version': '4.0.0', 'model_package': 'policyengine-us', 'model_version': '1.653.3', 'data_package': 'policyengine-us-data', 'data_version': '1.73.0', 'default_dataset': 'enhanced_cps_2024', 'certified_data_build_id': 'policyengine-us-data-1.73.0', 'compatibility_basis': 'matching_data_build_fingerprint', ...}`
-                : `{'bundle_id': 'uk-4.0.0', 'country_id': 'uk', 'policyengine_version': '4.0.0', 'model_package': 'policyengine-uk', 'model_version': '2.88.0', 'data_package': 'policyengine-uk-data', 'data_version': '1.40.4', 'default_dataset': 'enhanced_frs_2023_24', 'certified_data_build_id': 'policyengine-uk-data-1.40.4', 'compatibility_basis': 'matching_data_build_fingerprint', ...}`}
+                ? `{'bundle_id': 'us-6.20.3', 'country_id': 'us', 'policyengine_version': '6.20.3', 'model_package': 'policyengine-us', 'model_version': '2.2.2', 'data_package': 'microcosm-data', 'data_version': '0.1.0', 'certified_data_build_id': 'populace-us-2024-spm-20260915', 'compatibility_basis': 'legacy_compatible_model_package', ...}`
+                : `{'bundle_id': 'uk-6.20.3', 'country_id': 'uk', 'policyengine_version': '6.20.3', 'model_package': 'policyengine-uk', 'model_version': '2.179.2', 'data_package': 'microcosm-data', 'data_version': '0.1.0', 'certified_data_build_id': 'uk-frs-calibration-attempt-20261122T100732Z-b891aa69', 'compatibility_basis': 'built_with_model_package', ...}`}
             />
           </div>
           <div className="mt-6 grid gap-5 md:grid-cols-3">
