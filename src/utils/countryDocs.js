@@ -2116,7 +2116,7 @@ export function getCalculateRequestExamples(country) {
         'Omit this field or use `current` for the stable deployed model.',
         'Use `frontier` for the next deployed model.',
         `To pin a version, use an exact package version listed by \`GET /versions/${country.id}\`.`,
-        'Inactive or unrecognized exact version strings return a 422 `unsupported_version` response.',
+        'Inactive or unrecognized exact version strings return a 422 `unsupported_version` response. The versions in the response sample are illustrative.',
         'Self-hosted Docker uses the model packaged in the image. Choose an image tag to change versions.',
       ],
       code: formatJson({
@@ -2173,7 +2173,8 @@ export function getCalculateRequestExamples(country) {
         'Optional bounded scan instructions. Each axis varies one variable over a min/max range for a fixed period.',
       notes: [
         'Each axis requires name, min, max, and count.',
-        'Use an array of axis objects as one entry to cross multiple axes.',
+        'Axes in separate outer entries are crossed. Two three-step axes in separate entries give nine combinations.',
+        'Axes in one inner array vary together and use the same count. Two three-step axes in one inner array give three combinations.',
         'The API allows up to 10 entries and a count of 1 to 100 per axis.',
       ],
       code: formatJson({
@@ -2353,7 +2354,7 @@ export function getApiRecipeExamples(country) {
         {
           id: 'primary-calculation',
           title: 'Single adult calculation',
-          body: 'One employee requesting a calculation from the documented model version.',
+          body: 'A one-person household requesting its primary calculation output.',
           request: { household: buildEndpointHouseholdExample(country) },
           response: buildCalculateSuccessResponse(country),
         },

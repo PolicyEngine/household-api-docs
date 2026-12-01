@@ -197,6 +197,12 @@ describe.each(SUPPORTED_COUNTRY_IDS)('%s examples', (id) => {
     for (const [label, household] of households) expectHousehold(household, groups, label);
   });
 
+  it('explains crossed and together axes in the request reference', () => {
+    const { notes } = docs.getCalculateRequestExamples(country).find(({ id }) => id === 'axes');
+    expect(notes.join(' ')).toMatch(/two three-step axes in separate entries give nine combinations/i);
+    expect(notes.join(' ')).toMatch(/two three-step axes in one inner array give three combinations/i);
+  });
+
   it('requests outputs with null in the API payloads', () => {
     expectRequestedOutputs(country.apiRequestHousehold, country.requestResults.map(([, variable]) => variable), 'API request');
     expectRequestedOutputs(country.fullApiHousehold, [country.fullExampleVariable], 'full API example');
