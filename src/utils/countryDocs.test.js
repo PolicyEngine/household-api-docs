@@ -82,6 +82,29 @@ function expectRequestedOutputs(household, variables, label) {
   }
 }
 
+function expectEchoWithComputedOutputs(household, result, label) {
+  const echoed = structuredClone(result);
+  let requestedOutputs = 0;
+
+  for (const [group, entities] of Object.entries(household)) {
+    for (const [entity, variables] of Object.entries(entities)) {
+      for (const [variable, periods] of Object.entries(variables)) {
+        if (variable === 'members') continue;
+        for (const [period, value] of Object.entries(periods)) {
+          if (value === null) {
+            expect(echoed[group]?.[entity]?.[variable]?.[period], label).toEqual(expect.any(Number));
+            echoed[group][entity][variable][period] = null;
+            requestedOutputs += 1;
+          }
+        }
+      }
+    }
+  }
+
+  expect(requestedOutputs, label).toBeGreaterThan(0);
+  expect(echoed, label).toEqual(household);
+}
+
 it('documents the same country fields, with UK-only checked recipe fixtures', () => {
   const us = getCountryDoc('us');
   const uk = getCountryDoc('uk');
@@ -163,8 +186,6 @@ describe.each(SUPPORTED_COUNTRY_IDS)('%s examples', (id) => {
     for (const { id, code } of docs.getCalculateRequestExamples(country)) {
       const { household } = JSON.parse(code);
       if (id === 'axes') expect(household.axes.length).toBeGreaterThan(0);
-      // The version and policy snippets can use an explicit payload placeholder.
-      if (Object.keys(household).length === 1 && household['...'] === 'household payload') continue;
       households.push([id, household]);
     }
     for (const recipe of docs.getApiRecipeExamples(country)) {
@@ -176,26 +197,22 @@ describe.each(SUPPORTED_COUNTRY_IDS)('%s examples', (id) => {
     for (const [label, household] of households) expectHousehold(household, groups, label);
   });
 
+  it('explains crossed and together axes in the request reference', () => {
+    const { notes } = docs.getCalculateRequestExamples(country).find(({ id }) => id === 'axes');
+    expect(notes.join(' ')).toMatch(/two three-step axes in separate entries give nine combinations/i);
+    expect(notes.join(' ')).toMatch(/two three-step axes in one inner array give three combinations/i);
+  });
+
   it('requests outputs with null in the API payloads', () => {
     expectRequestedOutputs(country.apiRequestHousehold, country.requestResults.map(([, variable]) => variable), 'API request');
     expectRequestedOutputs(country.fullApiHousehold, [country.fullExampleVariable], 'full API example');
     for (const { id, code } of docs.getCalculateRequestExamples(country)) {
-      if (id === 'household' || id === 'axes') {
-        expectRequestedOutputs(JSON.parse(code).household, [country.primaryRequestResult.variable], id);
-      }
+      expectRequestedOutputs(JSON.parse(code).household, [country.primaryRequestResult.variable], id);
     }
     for (const recipe of docs.getApiRecipeExamples(country)) {
       const { household } = JSON.parse(recipe.requestCode);
       const { result } = JSON.parse(recipe.responseCode);
-      for (const [group, entities] of Object.entries(result)) {
-        for (const [entity, variables] of Object.entries(entities)) {
-          for (const [variable, periods] of Object.entries(variables)) {
-            for (const period of Object.keys(periods)) {
-              expect(household[group]?.[entity]?.[variable]?.[period], recipe.id).toBeNull();
-            }
-          }
-        }
-      }
+      expectEchoWithComputedOutputs(household, result, recipe.id);
     }
   });
 
@@ -222,6 +239,7 @@ describe.each(SUPPORTED_COUNTRY_IDS)('%s examples', (id) => {
     const { code: success } = docs.getCalculateResponseExamples(country).find(({ id }) => id === '200-success');
     const { household } = JSON.parse(request);
     const { result } = JSON.parse(success);
+    expectEchoWithComputedOutputs(household, result, id);
     const { entityGroup, entityId, variable } = country.primaryRequestResult;
     const periods = result[entityGroup][entityId][variable];
     expect(Object.keys(periods).length).toBeGreaterThan(0);
