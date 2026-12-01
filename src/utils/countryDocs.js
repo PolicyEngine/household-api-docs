@@ -1936,6 +1936,7 @@ from pathlib import Path
 
 from policyengine.provenance.trace import (
     build_simulation_trace_tro,
+    canonical_json_bytes,
     extract_bundle_tro_reference,
     serialize_trace_tro,
 )
@@ -1948,16 +1949,8 @@ reference = extract_bundle_tro_reference(bundle_tro)
 print("bundle fingerprint:", reference["fingerprint"][:16], "...")
 print("policyengine version:", reference["policyengine_version"])
 
-# Whatever produced this analysis - just a dict the verifier can rehash.
-results_payload = {
-    "decile_impacts": [
-        {"decile": 1, "absolute_change": 12.5},
-        {"decile": 5, "absolute_change": 48.1},
-        {"decile": 10, "absolute_change": 91.3},
-    ],
-    "baseline_gini": 0.784,
-    "reform_gini": 0.782,
-}
+# A synthetic payload illustrates how the TRO records results.
+results_payload = {"example": "Synthetic results"}
 reform_payload = {"${reformPath}": ${reformValue}}
 
 sim_tro = build_simulation_trace_tro(
@@ -1970,8 +1963,13 @@ sim_tro = build_simulation_trace_tro(
         f"{reference['policyengine_version']}/src/policyengine/data/bundle/${cid}.trace.tro.jsonld"
     ),
 )
-Path("${cid}.simulation.trace.tro.jsonld").write_bytes(serialize_trace_tro(sim_tro))
-print("wrote simulation TRO")`;
+output_dir = Path("outputs") / "${cid}-simulation-tro"
+output_dir.mkdir(parents=True, exist_ok=True)
+(output_dir / "reform.json").write_bytes(canonical_json_bytes(reform_payload))
+(output_dir / "results.json").write_bytes(canonical_json_bytes(results_payload))
+tro_path = output_dir / "${cid}.simulation.trace.tro.jsonld"
+tro_path.write_bytes(serialize_trace_tro(sim_tro))
+print("wrote simulation TRO to", tro_path)`;
 }
 
 export function getPolicyengineTraceExportExample(country) {

@@ -702,10 +702,10 @@ ok: uk.trace.tro.jsonld`,
           output: isUS
             ? `bundle fingerprint: 118807f5c952887c ...
 policyengine version: 6.20.3
-wrote simulation TRO`
+wrote simulation TRO to outputs/us-simulation-tro/us.simulation.trace.tro.jsonld`
             : `bundle fingerprint: f34bc3199e85dbb3 ...
 policyengine version: 6.20.3
-wrote simulation TRO`,
+wrote simulation TRO to outputs/uk-simulation-tro/uk.simulation.trace.tro.jsonld`,
         },
       ],
     },
