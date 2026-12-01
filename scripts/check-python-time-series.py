@@ -1,12 +1,15 @@
 #!/usr/bin/env python3
-"""Check the Python guide's year selection using objects with only a year."""
+"""Check the Python guide's time-series routing with stand-ins for model APIs."""
 
-import ast
+from contextlib import redirect_stdout
+from io import StringIO
 import json
 from pathlib import Path
 import subprocess
-from types import SimpleNamespace
+import sys
+from types import ModuleType, SimpleNamespace
 import unittest
+from unittest.mock import Mock, patch
 
 ROOT = Path(__file__).resolve().parents[1]
 
@@ -19,13 +22,24 @@ console.log(JSON.stringify(Object.fromEntries(
 """
 
 
-def assignment_index(statements, name):
-    return next(
-        index for index, node in enumerate(statements)
-        if isinstance(node, ast.Assign)
-        and isinstance(node.targets[0], ast.Name)
-        and node.targets[0].id == name
-    )
+def fake_api(country, datasets):
+    load = Mock(return_value=datasets)
+    simulate = Mock()
+    aggregate = Mock()
+    aggregate.return_value.result = 1e9
+
+    policyengine = ModuleType('policyengine')
+    setattr(policyengine, country, SimpleNamespace(ensure_datasets=load, model=object()))
+    core = ModuleType('policyengine.core')
+    core.Simulation = simulate
+    outputs = ModuleType('policyengine.outputs')
+    outputs.ChangeAggregate = aggregate
+    outputs.ChangeAggregateType = SimpleNamespace(SUM='sum')
+    return {
+        'policyengine': policyengine,
+        'policyengine.core': core,
+        'policyengine.outputs': outputs,
+    }, load, simulate
 
 
 class TimeSeriesYearsTest(unittest.TestCase):
@@ -40,29 +54,18 @@ class TimeSeriesYearsTest(unittest.TestCase):
     def test_complete_and_incomplete_windows(self):
         for country, last_year in [('us', 2035), ('uk', 2030)]:
             with self.subTest(country=country):
-                statements = ast.parse(self.examples[country]).body
-                years_assignment = statements[assignment_index(statements, 'years')]
-                start = assignment_index(statements, 'datasets_by_year')
-                end = assignment_index(statements, 'annual_changes')
-                # Execute only the requested years and the validation before
-                # simulation. The dataset loader and simulation are excluded.
-                validation = compile(
-                    ast.Module(body=[years_assignment, *statements[start:end]], type_ignores=[]),
-                    f'<{country} time-series year validation>',
-                    'exec',
-                )
-
                 years = list(range(2026, last_year + 1))
                 datasets = {
                     f'fixture-{index}': SimpleNamespace(year=year)
                     for index, year in enumerate(reversed(years))
                 }
-                scope = {'datasets': datasets}
-                exec(validation, scope)
-                self.assertEqual(scope['years'], years)
+                modules, load, simulate = fake_api(country, datasets)
+                with patch.dict(sys.modules, modules), redirect_stdout(StringIO()):
+                    exec(self.examples[country], {})
+                load.assert_called_once_with(years=years, data_folder='./data')
                 self.assertEqual(
-                    [scope['datasets_by_year'][year].year for year in years],
-                    years,
+                    [call.kwargs['dataset'].year for call in simulate.call_args_list],
+                    [year for year in years for _ in range(2)],
                 )
 
                 incomplete = {
@@ -71,12 +74,15 @@ class TimeSeriesYearsTest(unittest.TestCase):
                 }
                 for available, missing in [(incomplete, [2027, last_year]), ({}, years)]:
                     with self.subTest(missing=missing):
-                        with self.assertRaises(ValueError) as error:
-                            exec(validation, {'datasets': available})
+                        modules, _, simulate = fake_api(country, available)
+                        with patch.dict(sys.modules, modules), redirect_stdout(StringIO()):
+                            with self.assertRaises(ValueError) as error:
+                                exec(self.examples[country], {})
                         self.assertEqual(
                             str(error.exception),
                             f'Missing datasets for requested years: {missing}',
                         )
+                        simulate.assert_not_called()
 
 
 if __name__ == '__main__':
