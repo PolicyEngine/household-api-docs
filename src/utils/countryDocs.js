@@ -1171,6 +1171,10 @@ datasets = pe.us.ensure_datasets(
 reform = {"gov.irs.deductions.standard.amount.SINGLE": 30950}
 
 datasets_by_year = {dataset.year: dataset for dataset in datasets.values()}
+missing_years = [year for year in years if year not in datasets_by_year]
+if missing_years:
+    raise ValueError(f"Missing datasets for requested years: {missing_years}")
+
 annual_changes = []
 for year in years:
     dataset = datasets_by_year[year]
@@ -1216,6 +1220,10 @@ datasets = pe.uk.ensure_datasets(
 reform = {"gov.hmrc.income_tax.allowances.personal_allowance.amount": 15000}
 
 datasets_by_year = {dataset.year: dataset for dataset in datasets.values()}
+missing_years = [year for year in years if year not in datasets_by_year]
+if missing_years:
+    raise ValueError(f"Missing datasets for requested years: {missing_years}")
+
 annual_changes = []
 for year in years:
     dataset = datasets_by_year[year]
