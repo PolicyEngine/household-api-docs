@@ -356,24 +356,7 @@ export default function PythonDocsContent({ country }) {
 3    144380.109375
 4    157499.937500
 Name: household_net_income, dtype: float32`
-            : `       weight  universal_credit
-0  808.091309               0.0
-1  166.748154               0.0
-2  467.949768               0.0
-3  181.570221               0.0
-4  515.411926               0.0
-       weight  household_income_decile
-0  808.091309                        3
-1  166.748154                        1
-2  166.748154                        1
-3  166.748154                        1
-4  166.748154                        1
-0     22852.031250
-1     29921.960938
-2    102740.921875
-3     33344.003906
-4     34987.277344
-Name: household_net_income, dtype: float32`,
+            : undefined,
         },
       ],
     },
@@ -428,14 +411,12 @@ Name: household_net_income, dtype: float32`,
           code: getPolicyengineHouseholdReformExample(country),
           output: isUS ? 'Change in net income: $1,782' : 'Change in net income: £486',
         },
-        {
+        ...(isUS ? [{
           title: 'Structural reform escape hatch (country package)',
           language: 'python',
-          code: getPolicyengineStructuralReformExample(country),
-          output: isUS
-            ? 'Baseline EITC: $62.3B\nReform EITC: $0.0B'
-            : 'Baseline UC: £82.2bn\nReform UC: £0.0bn',
-        },
+          code: getPolicyengineStructuralReformExample(),
+          output: 'Baseline EITC: $62.3B\nReform EITC: $0.0B',
+        }] : []),
       ],
     },
     trace: {
@@ -536,12 +517,7 @@ Name: household_net_income, dtype: float32`,
 2      0.000000          14824.270508       0.000000
 3      0.000000         144380.109375   33226.578125
 4      0.000000         157499.937500   31022.513672`
-            : `       weight  household_net_income  household_tax
-0  808.091309          22852.031250    3373.469727
-1  166.748154          29921.960938    4778.160645
-2  467.949768         102740.921875   74814.242188
-3  181.570221          33344.003906    5540.328613
-4  515.411926          34987.277344    5446.388184`,
+            : undefined,
         },
         {
           title: 'Old Microsimulation mental model -> new Simulation mental model',
@@ -565,10 +541,7 @@ Name: household_net_income, dtype: float32`,
 person variables: ['employment_income', 'ssi', 'medicare_cost']
 tax-unit variables: ['income_tax', 'state_income_tax', 'eitc']
 household variables: ['household_net_income', 'household_tax']`
-            : `{'person': 115710, 'benunit': 61898, 'household': 53508}
-person variables: ['employment_income', 'income_tax']
-benunit variables: ['universal_credit', 'child_benefit']
-household variables: ['household_net_income', 'household_tax']`,
+            : undefined,
         },
         {
           title: 'Map outputs between entities',
@@ -587,18 +560,7 @@ household variables: ['household_net_income', 'household_tax']`,
 2      0.000000     49123.6875
 3      0.000000     49123.6875
 4  94409.679688     -1462.8396`
-            : `       weight  universal_credit
-0  808.091309               0.0
-1  166.748154               0.0
-2  467.949768               0.0
-3  181.570221               0.0
-4  515.411926               0.0
-       weight  household_net_income
-0  808.091309          22852.031250
-1  166.748154          29921.960938
-2  166.748154          29921.960938
-3  166.748154          29921.960938
-4  166.748154          29921.960938`,
+            : undefined,
         },
         {
           title: 'Work with tabular outputs and plain pandas',
@@ -614,15 +576,7 @@ household variables: ['household_net_income', 'household_tax']`,
 MicroSeries mean: $190,730
 Plain pandas mean (unweighted): $20,883,836
 Manual pandas mean: $190,730`
-            : `       weight  household_net_income  household_weight
-0  808.091309          22852.031250        808.091309
-1  166.748154          29921.960938        166.748154
-2  467.949768         102740.921875        467.949768
-3  181.570221          33344.003906        181.570221
-4  515.411926          34987.277344        515.411926
-MicroSeries mean: £53,816
-Plain pandas mean (unweighted): £67,797
-Manual pandas mean: £53,816`,
+            : undefined,
         },
       ],
     },
@@ -637,13 +591,13 @@ Manual pandas mean: £53,816`,
           code: getPolicyengineWeightingExample(country),
           output: isUS
             ? 'MicroSeries\nWeighted total EITC: $62.3B\nWeighted mean EITC: $319'
-            : 'MicroSeries\nWeighted total UC: £82.2bn\nWeighted mean UC: £2,305',
+            : undefined,
         },
         {
           title: 'Compute a top-line aggregate',
           language: 'python',
           code: getPolicyengineAggregateExample(country),
-          output: isUS ? 'Total EITC: $62.3B' : 'Total universal credit: £82.2bn',
+          output: isUS ? 'Total EITC: $62.3B' : undefined,
         },
         {
           title: 'Person-level program enrollment',
@@ -658,14 +612,7 @@ Children in SNAP units: 15,868,462
 2     0.000000      True       0.000000
 3     0.000000      True       0.000000
 4  6588.717773     False   94409.679688`
-            : `People with UC entitlement: 13,366,974
-Children with UC entitlement: 5,890,033
-   universal_credit  is_child  person_weight
-0               0.0     False     808.091309
-1               0.0      True     166.748154
-2               0.0      True     166.748154
-3               0.0     False     166.748154
-4               0.0     False     166.748154`,
+            : undefined,
         },
       ],
     },
@@ -692,19 +639,7 @@ employee_payroll_tax  0.000000e+00 1.950783e+08 1.950783e+08
                 eitc  0.000000e+00 0.000000e+00 0.000000e+00
                  ctc  0.000000e+00 0.000000e+00 0.000000e+00
 baseline Gini: 0.7840, reform Gini: 0.7823`
-            : ` decile  baseline_mean  reform_mean  absolute_change
-      1    9846.328747  9872.733765        26.405018
-      2   18724.772391 18941.946284       217.173892
-      3   24407.138287 24685.500516       278.362228
-      4   29346.524286 29728.469358       381.945071
-      5   34227.475778 34687.093572       459.617794
-      program_name        change      winners       losers
-        income_tax -2.177037e+10 3.116015e+07 7.120972e+07
-national_insurance  0.000000e+00 7.120972e+07 7.120972e+07
-               vat  0.000000e+00 3.197526e+07 3.197526e+07
-       council_tax  0.000000e+00 3.197526e+07 3.197526e+07
-  universal_credit -6.150505e+08 0.000000e+00 2.326434e+06
-baseline Gini: 0.3170, reform Gini: 0.3167`,
+            : undefined,
         },
         {
           title: 'Inspect program statistics',
@@ -717,12 +652,7 @@ employee_payroll_tax  0.000000e+00 1.950783e+08 1.950783e+08
                 snap  0.000000e+00 0.000000e+00 0.000000e+00
                 eitc  0.000000e+00 0.000000e+00 0.000000e+00
                  ctc  0.000000e+00 0.000000e+00 0.000000e+00`
-            : `      program_name        change      winners       losers
-        income_tax -2.177037e+10 3.116015e+07 7.120972e+07
-national_insurance  0.000000e+00 7.120972e+07 7.120972e+07
-               vat  0.000000e+00 3.197526e+07 3.197526e+07
-       council_tax  0.000000e+00 3.197526e+07 3.197526e+07
-  universal_credit -6.150505e+08 0.000000e+00 2.326434e+06`,
+            : undefined,
         },
       ],
     },
@@ -730,13 +660,13 @@ national_insurance  0.000000e+00 7.120972e+07 7.120972e+07
       title: 'Regional analysis and budget windows live in the same workflow',
       body: isUS
         ? 'In v4, regional breakdowns are just filter_variable + filter_variable_eq on any Aggregate or ChangeAggregate. state_code is an Enum variable on every household. Budget scoring typically runs over a 10-year window to match CBO and JCT conventions - use ChangeAggregate inside a year loop.'
-        : 'In v4, regional breakdowns are just filter_variable + filter_variable_eq on any Aggregate or ChangeAggregate. region is an Enum variable on every UK household. The packaged enhanced FRS is uprated through 2030, matching the OBR five-year forecast horizon.',
+        : 'In v4, regional breakdowns are just filter_variable + filter_variable_eq on any Aggregate or ChangeAggregate. region is an Enum variable on every UK household.',
       blocks: [
         {
           title: `${country.adjective} regional analysis`,
           language: 'python',
           code: getPolicyengineRegionalExample(country),
-          output: isUS ? 'California EITC: $10.6B' : 'London universal credit: £13.5bn',
+          output: isUS ? 'California EITC: $10.6B' : undefined,
         },
         {
           title: isUS ? '10-year budget window with CAGR' : 'Five-year OBR-style window with CAGR',
@@ -750,20 +680,14 @@ national_insurance  0.000000e+00 7.120972e+07 7.120972e+07
 2035: ~$115B
 10-year total: ~$1,100B
 CAGR: ~0.2% - 1.5%`
-            : `2026: £21.1bn
-2027: £21.7bn
-2028: £22.3bn
-2029: £22.9bn
-2030: £23.5bn
-5-year total: £111.5bn
-CAGR: 2.68%`,
+            : undefined,
         },
       ],
     },
     visualization: {
       title: 'Chart the distributional impact',
       body:
-        'Once a baseline and reform simulation are in hand, decile-level outputs go straight into Plotly. The bar chart below is the mean change in household net income by income decile - the standard distributional visualisation for policy analysis.',
+        `Once a baseline and reform simulation are in hand, decile-level outputs go straight into Plotly. The bar chart ${isUS ? 'below ' : ''}is the mean change in household net income by income decile - the standard distributional visualisation for policy analysis.`,
       blocks: [
         {
           title: 'Decile impact chart (mean change in household net income)',
@@ -771,10 +695,10 @@ CAGR: 2.68%`,
           code: getPolicyengineMicrosimVisualizationExample(country),
           outputImage: isUS
             ? zoneAssetPath('/python-guide/us-decile-impacts-chart.png')
-            : zoneAssetPath('/python-guide/uk-decile-impacts-chart.png'),
+            : undefined,
           outputImageAlt: isUS
             ? 'US mean change in household net income by income decile under the reform'
-            : 'UK mean change in household net income by income decile under the reform',
+            : undefined,
         },
       ],
     },
@@ -800,7 +724,7 @@ dataset: ./data/enhanced_cps_2024_year_2026.h5`
 country: uk
 model: policyengine-uk 2.88.0
 data: policyengine-uk-data 1.40.4
-dataset: ./data/enhanced_frs_2023_24_year_2026.h5`,
+...`,
         },
       ],
     },
@@ -821,7 +745,7 @@ data build_id: policyengine-us-data-1.73.0
 compatibility basis: matching_data_build_fingerprint
 data manifest unavailable: No data release manifest was published for this data package.`
             : `runtime bundle: uk-4.0.0
-certified dataset: enhanced_frs_2023_24
+...
 certified model version: 2.88.0
 data build_id: policyengine-uk-data-1.40.4
 compatibility basis: matching_data_build_fingerprint
@@ -1079,7 +1003,7 @@ wrote simulation TRO`,
               title="Inspect the certified runtime bundle"
               output={isUS
                 ? `{'bundle_id': 'us-4.0.0', 'country_id': 'us', 'policyengine_version': '4.0.0', 'model_package': 'policyengine-us', 'model_version': '1.653.3', 'data_package': 'policyengine-us-data', 'data_version': '1.73.0', 'default_dataset': 'enhanced_cps_2024', 'certified_data_build_id': 'policyengine-us-data-1.73.0', 'compatibility_basis': 'matching_data_build_fingerprint', ...}`
-                : `{'bundle_id': 'uk-4.0.0', 'country_id': 'uk', 'policyengine_version': '4.0.0', 'model_package': 'policyengine-uk', 'model_version': '2.88.0', 'data_package': 'policyengine-uk-data', 'data_version': '1.40.4', 'default_dataset': 'enhanced_frs_2023_24', 'certified_data_build_id': 'policyengine-uk-data-1.40.4', 'compatibility_basis': 'matching_data_build_fingerprint', ...}`}
+                : `{'bundle_id': 'uk-4.0.0', 'country_id': 'uk', 'policyengine_version': '4.0.0', 'model_package': 'policyengine-uk', 'model_version': '2.88.0', 'data_package': 'policyengine-uk-data', 'data_version': '1.40.4', 'certified_data_build_id': 'policyengine-uk-data-1.40.4', 'compatibility_basis': 'matching_data_build_fingerprint', ...}`}
             />
           </div>
           <div className="mt-6 grid gap-5 md:grid-cols-3">

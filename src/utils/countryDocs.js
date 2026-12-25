@@ -798,11 +798,10 @@ year = 2026
 # ensure_datasets downloads from HuggingFace on first run, caches locally,
 # and returns a {"<stem>_<year>": Dataset} dict.
 datasets = pe.uk.ensure_datasets(
-    datasets=["hf://policyengine/policyengine-uk-data/enhanced_frs_2023_24.h5"],
     years=[year],
     data_folder="./data",
 )
-dataset = datasets[f"enhanced_frs_2023_24_{year}"]
+dataset = next(iter(datasets.values()))
 
 # pe.uk.model is the country model version pinned by this policyengine.py release.
 simulation = Simulation(dataset=dataset, tax_benefit_model_version=pe.uk.model)
@@ -1200,18 +1199,15 @@ print(f"CAGR: {cagr:.2%}")`;
 from policyengine.core import Simulation
 from policyengine.outputs import ChangeAggregate, ChangeAggregateType
 
-# The packaged enhanced FRS is uprated through 2030, matching the OBR horizon.
 years = list(range(2026, 2031))
 datasets = pe.uk.ensure_datasets(
-    datasets=["hf://policyengine/policyengine-uk-data/enhanced_frs_2023_24.h5"],
     years=years,
     data_folder="./data",
 )
 reform = {"gov.hmrc.income_tax.allowances.personal_allowance.amount": 15000}
 
 annual_changes = []
-for year in years:
-    dataset = datasets[f"enhanced_frs_2023_24_{year}"]
+for year, dataset in zip(years, datasets.values()):
     baseline = Simulation(dataset=dataset, tax_benefit_model_version=pe.uk.model)
     reformed = Simulation(
         dataset=dataset,
@@ -1272,7 +1268,7 @@ print(type(simulation.output_dataset.data.household).__name__)`;
 import policyengine as pe
 from policyengine.core import Simulation
 
-dataset = datasets[f"enhanced_frs_2023_24_{year}"]
+dataset = next(iter(datasets.values()))
 simulation = Simulation(dataset=dataset, tax_benefit_model_version=pe.uk.model)
 simulation.ensure()
 
@@ -1360,11 +1356,10 @@ from policyengine.core import Simulation
 
 year = 2026
 datasets = pe.uk.ensure_datasets(
-    datasets=["hf://policyengine/policyengine-uk-data/enhanced_frs_2023_24.h5"],
     years=[year],
     data_folder="./data",
 )
-dataset = datasets[f"enhanced_frs_2023_24_{year}"]
+dataset = next(iter(datasets.values()))
 
 baseline = Simulation(dataset=dataset, tax_benefit_model_version=pe.uk.model)
 reformed = Simulation(
@@ -1444,11 +1439,10 @@ from policyengine.outputs import Aggregate, AggregateType
 
 year = 2026
 datasets = pe.uk.ensure_datasets(
-    datasets=["hf://policyengine/policyengine-uk-data/enhanced_frs_2023_24.h5"],
     years=[year],
     data_folder="./data",
 )
-dataset = datasets[f"enhanced_frs_2023_24_{year}"]
+dataset = next(iter(datasets.values()))
 simulation = Simulation(
     dataset=dataset,
     tax_benefit_model_version=pe.uk.model,
@@ -1625,9 +1619,8 @@ print(person_decile[["household_income_decile"]].head())
 print(household_net_income.head())`;
 }
 
-export function getPolicyengineStructuralReformExample(country) {
-  if (country.id === 'us') {
-    return `# policyengine.py's reform= / policy= accept parametric (dict) reforms only.
+export function getPolicyengineStructuralReformExample() {
+  return `# policyengine.py's reform= / policy= accept parametric (dict) reforms only.
 # For structural reforms - swapping a formula, adding a variable, neutralising
 # a program - drop to the country package directly. Pin policyengine-us
 # explicitly (this path lives outside the policyengine.py reproducibility
@@ -1646,37 +1639,6 @@ baseline_eitc = baseline.calculate("eitc", 2026).sum()
 reform_eitc = reform.calculate("eitc", 2026).sum()
 print(f"Baseline EITC: \${baseline_eitc / 1e9:.1f}B")
 print(f"Reform EITC: \${reform_eitc / 1e9:.1f}B")`;
-  }
-
-  return `# policy= accepts parametric (dict) reforms only. For structural reforms -
-# new variables, formula swaps - drop to the country package directly.
-# Pin policyengine-uk explicitly; structural reforms are outside the
-# policyengine.py reproducibility boundary.
-#
-# The UK simulation wrapper calls Reform() with no args and apply(tbs), so
-# the Reform subclass needs __init__ and apply overrides to satisfy both the
-# Reform base signature and the UK wrapper expectations.
-from policyengine_uk import Microsimulation
-from policyengine_uk.model_api import Reform
-
-class NeutralizeUC(Reform):
-    def __init__(self):
-        pass
-
-    def apply(self, tax_benefit_system=None):
-        target = tax_benefit_system if tax_benefit_system is not None else self
-        target.neutralize_variable("universal_credit")
-
-# UK Microsimulation requires an explicit dataset. Point it at the certified
-# HF path - the bundled release manifest tells you which version to use.
-dataset_uri = "hf://policyengine/policyengine-uk-data/enhanced_frs_2023_24.h5"
-baseline = Microsimulation(dataset=dataset_uri)
-reform = Microsimulation(dataset=dataset_uri, reform=NeutralizeUC)
-
-baseline_uc = baseline.calculate("universal_credit", 2026).sum()
-reform_uc = reform.calculate("universal_credit", 2026).sum()
-print(f"Baseline UC: \u00a3{baseline_uc / 1e9:.1f}bn")
-print(f"Reform UC: \u00a3{reform_uc / 1e9:.1f}bn")`;
 }
 
 export function getPolicyengineVisualizationExample(country) {
@@ -1759,10 +1721,10 @@ fig.show()`;
 export function getPolicyengineMicrosimVisualizationExample(country) {
   const isUS = country.id === 'us';
   const symbol = isUS ? '$' : '£';
-  const datasetUri = isUS
-    ? 'hf://policyengine/policyengine-us-data/enhanced_cps_2024.h5'
-    : 'hf://policyengine/policyengine-uk-data/enhanced_frs_2023_24.h5';
-  const datasetKey = isUS ? 'enhanced_cps_2024_2026' : 'enhanced_frs_2023_24_2026';
+  const datasetsArgument = isUS
+    ? '\n    datasets=["hf://policyengine/policyengine-us-data/enhanced_cps_2024.h5"],'
+    : '';
+  const dataset = isUS ? 'datasets["enhanced_cps_2024_2026"]' : 'next(iter(datasets.values()))';
   const model = isUS ? 'pe.us.model' : 'pe.uk.model';
   const ensureCall = isUS ? 'pe.us.ensure_datasets' : 'pe.uk.ensure_datasets';
   const reform = isUS
@@ -1776,12 +1738,11 @@ from policyengine.core import Simulation
 from policyengine.outputs import calculate_decile_impacts
 
 # Baseline + reform over the calibrated microdata.
-datasets = ${ensureCall}(
-    datasets=["${datasetUri}"],
+datasets = ${ensureCall}(${datasetsArgument}
     years=[2026],
     data_folder="./data",
 )
-dataset = datasets["${datasetKey}"]
+dataset = ${dataset}
 
 baseline = Simulation(dataset=dataset, tax_benefit_model_version=${model})
 reformed = Simulation(

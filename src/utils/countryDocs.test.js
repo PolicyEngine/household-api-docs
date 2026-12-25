@@ -1,3 +1,4 @@
+import { readFileSync } from 'node:fs';
 import { describe, expect, it, vi } from 'vitest';
 import { generateStaticParams as apiParams } from '../app/[countryId]/api/page.jsx';
 import { generateStaticParams as pythonParams } from '../app/[countryId]/python/page.jsx';
@@ -117,6 +118,19 @@ it('offers exactly the supported country ids on the API page, Python page and se
   expect(apiParams()).toEqual(expected);
   expect(pythonParams()).toEqual(expected);
   expect(COUNTRY_SELECTOR_OPTIONS.map(({ id }) => id).sort()).toEqual([...SUPPORTED_COUNTRY_IDS].sort());
+});
+
+it('keeps old example output out of the UK Python guide', () => {
+  const [guide, examples] = ['../components/PythonDocsContent.jsx', './countryDocs.js']
+    .map((path) => readFileSync(new URL(path, import.meta.url), 'utf8'));
+  for (const source of [guide, examples]) expect(source).not.toContain('enhanced_frs_2023_24');
+
+  // Each step's output is written as `isUS ? <US literal> : <UK literal>`.
+  const countryOutputs = /\boutput(?:: |=\{)isUS\s*\?\s*(?:`[^`]*`|'[^'\n]*')\s*:\s*(`[^`]*`|'[^'\n]*')/g;
+  const ukOutputs = [...guide.matchAll(countryOutputs)]
+    .map(([, literal]) => literal.slice(1, -1).replaceAll('\\n', '\n'));
+  expect(ukOutputs.length).toBeGreaterThan(0);
+  for (const output of ukOutputs) expect(output).not.toMatch(/^[ \w]*weight\b/m);
 });
 
 describe.each(SUPPORTED_COUNTRY_IDS)('%s examples', (id) => {
