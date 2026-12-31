@@ -1,7 +1,7 @@
 import React from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { getCountryDoc, SUPPORTED_COUNTRY_IDS } from '../utils/countryDocs';
+import { getCountryDoc, PYTHON_GUIDE_VERSION, SUPPORTED_COUNTRY_IDS } from '../utils/countryDocs';
 import CodeBlock from './CodeBlock';
 import PythonDocsContent from './PythonDocsContent';
 
@@ -65,9 +65,73 @@ describe.each(SUPPORTED_COUNTRY_IDS)('%s Python guide', (id) => {
     );
     for (const title of titles) {
       const block = blocks.get(title);
+      if (id === 'uk' && title === 'Structural reform escape hatch (country package)') {
+        expect(block).toBeUndefined();
+        continue;
+      }
       expect(block?.code, title).toMatch(/\S/);
       expect(block.output, title).toBeUndefined();
       expect(block.outputImage, title).toBeUndefined();
     }
+  });
+});
+
+describe.each(SUPPORTED_COUNTRY_IDS)('%s guide regression', (id) => {
+  function render(impact = 'impact', setup = 'setup', bundle = 'bundle') {
+    CodeBlock.mockClear();
+    Object.assign(topics, { impact, setup, bundle });
+    const html = renderToStaticMarkup(<PythonDocsContent country={getCountryDoc(id)} />);
+    const blocks = CodeBlock.mock.calls.map(([props]) => props);
+    return { html, blocks };
+  }
+
+  it('keeps obsolete text out of every panel and example', () => {
+    const households = ['impact', 'axes', 'outputs', 'variation', 'programmatic', 'reforms', 'trace', 'chart'];
+    const analysis = ['setup', 'outputs', 'metrics', 'reforms', 'regions', 'visualization'];
+    const repro = ['bundle', 'manifests', 'trace'];
+    households.forEach((topic, i) => {
+      const page = render(topic, analysis[i], repro[i]);
+      expect(JSON.stringify(page)).not.toMatch(/v4|6\.20\.3|enhanced_cps|data manifest unavailable/i);
+    });
+  });
+
+  it('places aggregation after simulation setup only in population outputs', () => {
+    const title = 'map_to_entity aggregation rules';
+    expect(render('outputs').blocks.some(block => block.title === title)).toBe(false);
+    const { blocks } = render('impact', 'outputs');
+    const mapping = blocks.findIndex(block => block.title === title);
+    expect(mapping).toBeGreaterThan(0);
+    expect(blocks.slice(0, mapping).some(block =>
+      block.code.includes('simulation = Simulation(') && block.code.includes('simulation.ensure()')
+    )).toBe(true);
+  });
+
+  it('describes the reform calculations shown for each country', () => {
+    const { html } = render('impact', 'reforms');
+    if (id === 'us') {
+      expect(html).toContain('program totals, and Gini indices');
+      expect(html.replace('SPM poverty unit', '')).not.toMatch(/economic_impact_analysis|poverty/i);
+    } else {
+      expect(html).toContain('pe.uk.economic_impact_analysis()');
+      expect(html).toContain('poverty');
+    }
+  });
+
+  it('documents an unpinned install and the release used for outputs', () => {
+    const { html, blocks } = render();
+    expect(blocks[0].code).toBe(`pip install "policyengine[${id}]"`);
+    expect(html).toContain(`policyengine ${PYTHON_GUIDE_VERSION}, and newer releases`);
+    const pin = blocks.find(block => block.title === 'Pin the release and capture the bundle');
+    expect(pin.code).toContain(`==${PYTHON_GUIDE_VERSION}`);
+    expect(pin.output).toContain(`${id}-${PYTHON_GUIDE_VERSION}`);
+  });
+
+  it('describes reading manifests and distinguishes TRACE hash inputs', () => {
+    const manifests = render('impact', 'setup', 'manifests');
+    expect(manifests.blocks.map(block => block.title)).toContain('Read both manifests');
+    const { html } = render('impact', 'setup', 'trace');
+    expect(html).toContain('as canonical JSON');
+    expect(html).toContain('Dataset and model wheel hashes cover the file bytes');
+    expect(html).toContain('source bytes when available');
   });
 });
