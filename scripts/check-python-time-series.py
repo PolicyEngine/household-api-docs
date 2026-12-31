@@ -1,14 +1,13 @@
-#!/usr/bin/env python3
 """Run python scripts/check-python-time-series.py with Python 3.11+ and Node."""
 
-from contextlib import redirect_stdout
-from io import StringIO
 import json
-from pathlib import Path
 import subprocess
 import sys
-from types import ModuleType, SimpleNamespace
 import unittest
+from contextlib import redirect_stdout
+from io import StringIO
+from pathlib import Path
+from types import ModuleType, SimpleNamespace
 from unittest.mock import Mock, patch
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -81,7 +80,7 @@ class TimeSeriesYearsTest(unittest.TestCase):
                 modules, load, simulations, aggregates = fake_api(country, datasets)
                 model = getattr(modules['policyengine'], country).model
                 with patch.dict(sys.modules, modules), redirect_stdout(StringIO()) as output:
-                    exec(self.examples[country], {})
+                    exec(self.examples[country], {})  # noqa: S102 - run the local guide snippet
                 load.assert_called_once_with(years=years, data_folder='./data')
                 self.assertEqual(len(simulations), 2 * len(years))
                 for i, (year, change) in enumerate(zip(years, aggregates, strict=True)):
@@ -115,9 +114,12 @@ class TimeSeriesYearsTest(unittest.TestCase):
                 for available, missing in [(incomplete, [2027, last_year]), ({}, years)]:
                     with self.subTest(missing=missing):
                         modules, _, simulations, _ = fake_api(country, available)
-                        with patch.dict(sys.modules, modules), redirect_stdout(StringIO()):
-                            with self.assertRaises(ValueError) as error:
-                                exec(self.examples[country], {})
+                        with (
+                            patch.dict(sys.modules, modules),
+                            redirect_stdout(StringIO()),
+                            self.assertRaises(ValueError) as error,
+                        ):
+                            exec(self.examples[country], {})  # noqa: S102 - run the local guide snippet
                         self.assertEqual(
                             str(error.exception),
                             f'Missing datasets for requested years: {missing}',
