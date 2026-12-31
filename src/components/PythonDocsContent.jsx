@@ -342,7 +342,7 @@ export default function PythonDocsContent({ country }) {
     variation: {
       title: 'Variation is just a loop over calculate_household',
       body:
-        'v4 makes variation trivial: loop over input values, call calculate_household each time, collect the entity fields you care about into a DataFrame. No custom datasets, no axes configuration, no entity-id plumbing.',
+        'Loop over input values, call calculate_household each time, and collect the entity fields you need in a DataFrame.',
       blocks: [
         {
           title: 'Vary one household template across employment-income levels',
@@ -367,7 +367,7 @@ export default function PythonDocsContent({ country }) {
     programmatic: {
       title: 'Build household inputs programmatically',
       body:
-        'The calculate_household kwargs are plain Python dicts and lists, so you can build them from a function or loop. This is the v4 equivalent of dynamically constructing situation dictionaries.',
+        'The calculate_household kwargs are plain Python dicts and lists, so you can build them from a function or loop.',
       blocks: [
         {
           title: `Sweep ${isUS ? 'CTC' : 'child benefit'} over family size`,
@@ -382,7 +382,7 @@ export default function PythonDocsContent({ country }) {
     reforms: {
       title: 'Reforms are plain dicts: {parameter_path: value}',
       body:
-        'Parametric reforms are the supported path in v4. Pass a dict of parameter-path → value as reform= for calculate_household, or policy= for a Simulation - exact same shape. Scale parameters use bracket indexing ("gov.x.rate[0]"). For structural reforms (formula swaps), drop to the country package\'s Microsimulation - that path lives outside the policyengine.py reproducibility boundary, so pin the country package version yourself.',
+        'For a parametric reform, pass a dict of parameter paths and values as reform= for calculate_household or policy= for a Simulation. Scale parameters use bracket indexing ("gov.x.rate[0]"). For structural reforms (formula swaps), use the country package\'s Microsimulation and pin the country package version yourself.',
       blocks: [
         {
           title: 'Baseline vs reform for one household (parameter-level)',
@@ -610,7 +610,7 @@ export default function PythonDocsContent({ country }) {
     bundle: {
       title: 'Pin the bundle and save it next to every output',
       body:
-        'The user-facing reproducibility boundary in policyengine.py is the certified runtime bundle. It pins a policyengine.py version to an exact country-model version AND an exact certified data artifact. v4 adds a hard certification check at import time: the installed country package must match the bundled manifest. The practical workflow: pin policyengine in requirements, and write simulation.release_bundle to disk alongside the results you publish.',
+        'The certified runtime bundle ties a policyengine release to a country model and dataset. At import time, the installed country package must match the bundled manifest. Pin policyengine in your requirements and save simulation.release_bundle alongside the results you publish.',
       blocks: [
         {
           title: 'Pin the release and capture the bundle',

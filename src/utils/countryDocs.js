@@ -1032,7 +1032,7 @@ export function getPolicyengineHouseholdVariationExample(country) {
     return `import pandas as pd
 import policyengine as pe
 
-# Variation is a plain loop in v4 - no custom dataset required for
+# Variation uses a plain loop. No custom dataset is required for
 # a single-household earnings sweep.
 employment_incomes = [0, 20_000, 40_000, 60_000, 80_000]
 
