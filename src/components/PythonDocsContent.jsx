@@ -614,10 +614,10 @@ dataset: ./data/microcosm_uk_2024_25_year_2026.h5`,
     manifests: {
       title: 'Two manifest layers: data build and certified runtime',
       body:
-        'policyengine.py separates two responsibilities. The data build manifest accompanies the data release and records how the artifact bytes were produced (raw inputs, calibration targets, model version used in the build). The certified runtime bundle is owned by policyengine.py and records which model + data pair are supported together at runtime. The certification check is explicit: the bundled manifest records the compatibility basis for a model and data artifact. The runtime rejects incompatible model and data builds.',
+        'Read the bundled manifest to see which model and dataset the release supports together. The data build manifest describes how the dataset was produced. The example prints fields from each manifest when available.',
       blocks: [
         {
-          title: 'Load and verify both manifests',
+          title: 'Read both manifests',
           language: 'python',
           code: getPolicyengineManifestExample(country),
           output: isUS
