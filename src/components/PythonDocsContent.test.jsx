@@ -34,18 +34,18 @@ describe.each(SUPPORTED_COUNTRY_IDS)('%s Python guide', (id) => {
       'Work with tabular outputs and plain pandas',
     ]],
     ['impact', 'metrics', [
+      'Set up the population simulation',
       'Weighted sums and means',
       'Compute a top-line aggregate',
       'Person-level program enrollment',
     ]],
     ['reforms', 'reforms', [
       'Structural reform escape hatch (country package)',
-      'Full reform analysis workflow',
-      'Inspect program statistics',
+      ...(id === 'us' ? ['Deciles, program totals, and Gini index'] : ['Full reform analysis workflow', 'Inspect program statistics']),
     ]],
     ['impact', 'regions', [
       `${country.adjective} regional analysis`,
-      id === 'us' ? 'Ten-year change in household net income' : 'Five-year change in household net income',
+      `Effect of a reform on household net income, ${id === 'us' ? '2026 to 2035' : '2026 to 2030'}`,
     ]],
     ['chart', 'setup', [
       id === 'us'
@@ -91,7 +91,9 @@ describe.each(SUPPORTED_COUNTRY_IDS)('%s guide regression', (id) => {
     const repro = ['bundle', 'manifests', 'trace'];
     households.forEach((topic, i) => {
       const page = render(topic, analysis[i], repro[i]);
-      expect(JSON.stringify(page)).not.toMatch(/v4|6\.20\.3|enhanced_cps|data manifest unavailable/i);
+      expect(JSON.stringify(page)).not.toMatch(
+        /v4|\b4\.0\.0\b|6\.20\.3|enhanced_cps|enhanced_frs|policyengine-u[sk]-data|data manifest unavailable|previously the guide|mental model/i,
+      );
     });
   });
 
@@ -101,15 +103,48 @@ describe.each(SUPPORTED_COUNTRY_IDS)('%s guide regression', (id) => {
     expect(/download|hugging ?face/i.test(page)).toBe(id === 'us');
   });
 
-  it('places aggregation after simulation setup only in population outputs', () => {
+  it('shows aggregation among the population outputs only', () => {
     const title = 'map_to_entity aggregation rules';
     expect(render('outputs').blocks.some(block => block.title === title)).toBe(false);
-    const { blocks } = render('impact', 'outputs');
-    const mapping = blocks.findIndex(block => block.title === title);
-    expect(mapping).toBeGreaterThan(0);
-    expect(blocks.slice(0, mapping).some(block =>
-      block.code.includes('simulation = Simulation(') && block.code.includes('simulation.ensure()')
-    )).toBe(true);
+    expect(render('impact', 'outputs').blocks.some(block => block.title === title)).toBe(true);
+  });
+
+  it('sets up a simulation before the first example that uses one', () => {
+    for (const topic of ['setup', 'outputs', 'metrics', 'reforms', 'regions', 'visualization']) {
+      let ready = false;
+      for (const { title, code } of render('impact', topic).blocks) {
+        const makes = code.search(/^simulation = Simulation\(/m);
+        const uses = code.search(/^(?!\s*#).*\bsimulation(\.|=simulation\b)/m);
+        if (uses >= 0) expect(ready || (makes >= 0 && makes < uses), `${topic}: ${title}`).toBe(true);
+        ready ||= makes >= 0;
+      }
+    }
+  });
+
+  it('gives each US family its marital units', () => {
+    const families = ['impact', 'axes', 'variation', 'programmatic'].map(topic => render(topic).blocks.at(topic === 'impact' ? 1 : 0).code);
+    families.forEach(code => expect(code.includes('marital_unit=[')).toBe(id === 'us'));
+  });
+
+  it('shows the release\'s own model, data and compatibility basis', () => {
+    const release = {
+      us: ['2.230.2', 'microcosm_us_2024', 'populace-us-2024-3b3de63-5f8ee819d241-20261216T170247Z'],
+      uk: ['3.11.1', 'microcosm_uk_2024_25', 'uk-frs-calibration-attempt-20261219T200441Z-ec078bb0'],
+    }[id];
+    // From the bundle manifest of this release. A new release needs new values here and on the page.
+    expect(PYTHON_GUIDE_VERSION).toBe('6.31.6');
+    const { blocks } = render('impact', 'setup', 'manifests');
+    const { output } = blocks.find(block => block.title === 'Read both manifests');
+    release.forEach(value => expect(output).toContain(value));
+    const { html } = render('impact', 'setup', 'trace');
+    expect(output).toContain('compatibility basis: compatibility_checked_exact_pair');
+    expect(html).toContain('pe:compatibilityBasis (compatibility_checked_exact_pair in this release)');
+  });
+
+  it('names parameters of the country the page is about', () => {
+    const { html } = render();
+    expect(html.includes('gov.irs.')).toBe(id === 'us');
+    expect(html.includes('gov.hmrc.')).toBe(id === 'uk');
   });
 
   it('describes the reform calculations shown for each country', () => {

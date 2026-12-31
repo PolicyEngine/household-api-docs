@@ -67,7 +67,7 @@ const US_ENTITY_ROWS = [
   { entity: 'marital_unit', scope: 'Married couple or single adult', examples: 'joint return grouping' },
   { entity: 'tax_unit', scope: 'Tax filing unit', examples: 'income_tax, ctc_value, eitc' },
   { entity: 'spm_unit', scope: 'SPM poverty unit', examples: 'snap, housing_assistance' },
-  { entity: 'family', scope: 'Related-by-blood grouping', examples: 'family-level programmes' },
+  { entity: 'family', scope: 'Related-by-blood grouping', examples: 'family-level programs' },
   { entity: 'household', scope: 'All people at one address', examples: 'household_net_income, state_fips, rent' },
 ];
 
@@ -77,25 +77,29 @@ const UK_ENTITY_ROWS = [
   { entity: 'household', scope: 'All people at one address', examples: 'household_net_income, region, council_tax' },
 ];
 
-const PARAMETER_ROWS = [
+const getParameterRows = (isUS) => [
   {
     kind: 'Single value',
-    example: 'gov.irs.credits.ctc.amount.base[0].amount',
+    example: isUS
+      ? 'gov.irs.credits.ctc.amount.base[0].amount'
+      : 'gov.hmrc.income_tax.allowances.personal_allowance.amount',
     description: 'A scalar amount, rate, or threshold. Set a new value for a date range.',
   },
   {
     kind: 'List',
-    example: 'gov.irs.credits.refundable',
+    example: isUS ? 'gov.irs.credits.refundable' : 'gov.hmrc.income_tax.adjusted_net_income_components',
     description: 'A list of values, often names of variables that qualify for a rule.',
   },
   {
     kind: 'Scale',
-    example: 'gov.hmrc.income_tax.rates',
+    example: isUS ? 'gov.irs.credits.eitc.phase_out.rate' : 'gov.hmrc.income_tax.rates.uk',
     description: 'Graduated thresholds and rates. Access via .thresholds, .rates, .amounts.',
   },
   {
     kind: 'Breakdown',
-    example: 'gov.irs.credits.ctc.phase_out.threshold.JOINT',
+    example: isUS
+      ? 'gov.irs.credits.ctc.phase_out.threshold.JOINT'
+      : 'gov.dwp.universal_credit.standard_allowance.amount.SINGLE_YOUNG',
     description: 'Parameter broken down by an enum (filing status, age band, region).',
   },
 ];
@@ -311,22 +315,24 @@ export default function PythonDocsContent({ country }) {
       ],
     },
     axes: {
-      title: 'Entity axes are sections on the result',
+      title: 'Each entity is a section of the result',
       body:
-        'The result has one attribute per entity. Person-level sections are lists (one entry per person). Group entities (tax_unit, benunit, household) are single objects - no list indexing needed since a calculate_household call models one of each.',
+        isUS
+          ? 'The result has one attribute per entity. people always gives a list. Pass one dict for a group entity and its section is one object. Pass a list of groups with members for marital_unit, family, spm_unit, or tax_unit and that section is a list. Give a household with children or other adults its marital units this way, because rules for couples read them.'
+          : 'The result has one attribute per entity. people gives a list with one entry per person. The benefit unit and the household are single objects.',
       blocks: [
         {
-          title: 'Inspect household-level entity axes',
+          title: 'See which sections are lists',
           language: 'python',
           code: getPolicyengineHouseholdAxisExample(country),
           output: isUS
-            ? 'person axis: 4\ntax_unit axis: 1\nspm_unit axis: 1\nhousehold axis: 1\n40000.0\n5454.2958984375\n65249.171875'
-            : 'person axis: 4\nbenunit axis: 1\nhousehold axis: 1\n30000.0\n14662.0205078125\n42291.01953125',
+            ? 'people: 4\nmarital units: 3\n40000.0\n5454.2958984375\n65249.171875'
+            : 'people: 4\n30000.0\n14662.0205078125\n42291.01953125',
         },
       ],
     },
     outputs: {
-      title: 'Attribute access replaces the dict-access payload',
+      title: 'Read results as attributes',
       body:
         'Outputs come back as a typed result with attribute access: result.person[0].age, result.tax_unit.income_tax, result.household.household_net_income. Unknown variables raise with a suggested fix; misplaced inputs raise with entity hints.',
       blocks: [
@@ -406,7 +412,7 @@ export default function PythonDocsContent({ country }) {
         {
           term: 'variable<period, branch> = [array]',
           definition:
-            'variable name / year / simulation branch / computed values, one per entity. Indentation is dependency depth - the most indented lines are the inputs (not computations) that the variable ultimately depends on.',
+            'variable name / year / simulation branch / computed values, one per entity. Indentation is dependency depth. In a full tree each branch ends in an input. A tree cut off by max_depth can end in a computed value.',
         },
         {
           term: '(default)',
@@ -416,7 +422,7 @@ export default function PythonDocsContent({ country }) {
         {
           term: 'max_depth=N',
           definition:
-            'Caps how far down the tree the log prints. max_depth=1 shows only the top-level inputs; max_depth=None prints the full tree. Start shallow and widen when a specific subtree looks wrong.',
+            'Caps how far down the tree the log prints. max_depth=1 shows only the variable you asked for; max_depth=None prints the full tree. Start shallow and widen when a specific subtree looks wrong.',
         },
       ],
       blocks: [
@@ -484,9 +490,9 @@ export default function PythonDocsContent({ country }) {
 
   const analysisPanels = {
     setup: {
-      title: 'Representative datasets replace the old Microsimulation entry point',
+      title: 'Run a simulation on a representative dataset',
       body:
-        `For population analysis, move to dataset-backed Simulation objects. pe.${country.id}.ensure_datasets() is the entry point: it ${isUS ? 'loads cached HDF5 datasets when present and otherwise downloads and uprates them' : 'returns one dataset for each year you request'}. Simulation.ensure() is the new canonical run method - it loads a cached result if available, otherwise runs and caches. pe.${country.id}.model supplies the pinned TaxBenefitModelVersion.`,
+        `For population analysis, use a Simulation with a dataset. pe.${country.id}.ensure_datasets() is the entry point: it ${isUS ? 'loads cached HDF5 datasets when present and otherwise downloads and uprates them' : 'returns one dataset for each year you request'}. Simulation.ensure() loads a cached result if available, otherwise runs and caches. pe.${country.id}.model supplies the pinned TaxBenefitModelVersion.`,
       blocks: [
         {
           title: `${country.adjective} dataset-backed simulation`,
@@ -494,7 +500,7 @@ export default function PythonDocsContent({ country }) {
           code: getPolicyengineDatasetExample(country),
         },
         {
-          title: 'Old Microsimulation mental model -> new Simulation mental model',
+          title: 'From the country package to policyengine.py',
           language: 'python',
           code: getPolicyengineMicrosimAlignmentExample(country),
           output: `${bundleId}\nMicroDataFrame`,
@@ -502,9 +508,9 @@ export default function PythonDocsContent({ country }) {
       ],
     },
     outputs: {
-      title: 'Entity outputs combine the old axis, map_to, and DataFrame ideas',
+      title: 'Each entity has a table of outputs',
       body:
-        'Previously the guide split this across array shapes, map_to behaviour, and calculate_dataframe(). In policyengine.py, those ideas collapse into one entity-output surface: variables live on entity-indexed tables, you can map between entities directly, and the tabular data is already attached as MicroDataFrame objects.',
+        'Variables live on one table per entity, each a MicroDataFrame with its weights attached. map_to_entity moves columns between entities.',
       blocks: [
         {
           title: 'Set up the population simulation',
@@ -539,6 +545,11 @@ export default function PythonDocsContent({ country }) {
         'Output columns are MicroSeries, so weighted sums and means stay attached to the data. Aggregate is the cleanest path for one top-line number; ChangeAggregate does the baseline-vs-reform version. Person-level enrollment questions are just weighted counts on the person table.',
       blocks: [
         {
+          title: 'Set up the population simulation',
+          language: 'python',
+          code: getPolicyengineDatasetExample(country),
+        },
+        {
           title: 'Weighted sums and means',
           language: 'python',
           code: getPolicyengineWeightingExample(country),
@@ -564,22 +575,22 @@ export default function PythonDocsContent({ country }) {
         : 'Call pe.uk.economic_impact_analysis() to calculate decile impacts, programme statistics, poverty, and inequality in one call.',
       blocks: [
         {
-          title: 'Full reform analysis workflow',
+          title: isUS ? 'Deciles, program totals, and Gini index' : 'Full reform analysis workflow',
           language: 'python',
           code: getPolicyengineEconomicImpactExample(country),
         },
-        {
+        ...(isUS ? [] : [{
           title: 'Inspect program statistics',
           language: 'python',
-          code: getPolicyengineProgramExample(country),
-        },
+          code: getPolicyengineProgramExample(),
+        }]),
       ],
     },
     regions: {
       title: 'Compare regions and years',
       body: isUS
-        ? 'Use filter_variable and filter_variable_eq on an Aggregate or ChangeAggregate to compare regions. state_code is an Enum variable on every household. Use ChangeAggregate in a year loop to compare household net income over time.'
-        : 'Use filter_variable and filter_variable_eq on an Aggregate or ChangeAggregate to compare regions. region is an Enum variable on every UK household. Use ChangeAggregate in a year loop to compare household net income through 2030.',
+        ? 'Use filter_variable and filter_variable_eq on an Aggregate or ChangeAggregate to compare regions. state_code is an Enum variable on every household. Use ChangeAggregate in a year loop to see a reform’s effect on household net income in each year. The regional example filters the national dataset; the release also names a separate dataset for US states.'
+        : 'Use filter_variable and filter_variable_eq on an Aggregate or ChangeAggregate to compare regions. region is an Enum variable on every UK household. Use ChangeAggregate in a year loop to see a reform’s effect on household net income in each year through 2030.',
       blocks: [
         {
           title: `${country.adjective} regional analysis`,
@@ -587,7 +598,7 @@ export default function PythonDocsContent({ country }) {
           code: getPolicyengineRegionalExample(country),
         },
         {
-          title: isUS ? 'Ten-year change in household net income' : 'Five-year change in household net income',
+          title: `Effect of a reform on household net income, ${isUS ? '2026 to 2035' : '2026 to 2030'}`,
           language: 'python',
           code: getPolicyengineTimeSeriesExample(country),
         },
@@ -638,14 +649,17 @@ dataset: ./data/${dataset}_year_2026.h5`,
 certified dataset: ${dataset}
 certified model version: ${modelVersion}
 data build_id: ${buildId}
-compatibility basis: compatibility_checked_exact_pair`,
+compatibility basis: compatibility_checked_exact_pair${isUS ? `
+data manifest build_id: ${buildId}
+built with model: 2.145.3` : ''}`,
+          note: !isUS && 'The data build manifest adds two lines when it’s available.',
         },
       ],
     },
     trace: {
       title: 'Emit and validate TRACE Transparent Research Objects',
       body:
-        'TRACE (Transparent Research And Citation Exchange) describes analytical artifacts in JSON-LD. Simulation TROs hash the bundle TRO, reform, results, and any input, request, or runtime payloads as canonical JSON using policyengine.provenance.trace.canonical_json_bytes. Dataset and model wheel hashes cover the file bytes. Bundle and data release manifests use the recorded SHA-256 of their source bytes when available and canonical JSON otherwise.',
+        'TRACE describes analytical artifacts in JSON-LD. Simulation TROs hash the bundle TRO, reform, results, and any input, request, or runtime payloads as canonical JSON using policyengine.provenance.trace.canonical_json_bytes. Dataset and model wheel hashes cover the file bytes, as recorded in the manifest, or on PyPI for the wheel. Bundle and data release manifests use the recorded SHA-256 of their source bytes when available and canonical JSON otherwise.',
       reference: [
         {
           term: 'Bundle TRO',
@@ -655,12 +669,12 @@ compatibility basis: compatibility_checked_exact_pair`,
         {
           term: 'Simulation TRO',
           definition:
-            'Composition pins 3 artifacts by sha256 - the bundle TRO, the reform JSON, and the results JSON. Records pe:bundleFingerprint and an optional pe:bundleTroUrl anchor so verifiers can cross-check the bundle bytes at a canonical location. Use to cite one specific run.',
+            'The composition pins the bundle TRO and the results by SHA-256, plus the reform and any input, request, or runtime payload you pass. Records pe:bundleFingerprint and an optional pe:bundleTroUrl anchor so verifiers can cross-check the bundle bytes at a canonical location. Use to cite one specific run.',
         },
         {
           term: 'pe:* namespace',
           definition:
-            'PolicyEngine-specific metadata on the Performance node: pe:certifiedForModelVersion, pe:compatibilityBasis (exact_build_model_version | matching_data_build_fingerprint | legacy_compatible_model_package | built_with_model_package), pe:builtWithModelVersion, pe:dataBuildId, pe:certifiedBy. pe:emittedIn is "local" or "github-actions"; CI runs additionally carry pe:ciRunUrl, pe:ciGitSha, pe:ciGitRef.',
+            'PolicyEngine-specific metadata on the Performance node: pe:certifiedForModelVersion, pe:compatibilityBasis (compatibility_checked_exact_pair in this release), pe:builtWithModelVersion, pe:dataBuildId, pe:certifiedBy. pe:emittedIn is "local" or "github-actions"; CI runs additionally carry pe:ciRunUrl, pe:ciGitSha, pe:ciGitRef.',
         },
         {
           term: 'TROv vocabulary',
@@ -784,7 +798,7 @@ wrote simulation TRO to outputs/${country.id}-simulation-tro/${country.id}.simul
                 Every reform target is a parameter. Knowing which shape a parameter has tells you how to reference it in a <code className="rounded bg-bg-secondary px-1 py-0.5 text-xs">Policy</code>.
               </p>
               <div className="mt-3 space-y-3">
-                {PARAMETER_ROWS.map((row) => (
+                {getParameterRows(isUS).map((row) => (
                   <div
                     key={row.kind}
                     className="rounded-2xl border border-border-light bg-bg-secondary p-4"
@@ -840,7 +854,7 @@ wrote simulation TRO to outputs/${country.id}-simulation-tro/${country.id}.simul
         <SectionHeader
           eyebrow="Reproducibility"
           title="Pin, verify, export"
-          subtitle="A policyengine.py release pins a country model to an exact certified data artifact and refuses to mix a model with data it was not certified against. Pin the bundle in requirements, verify the two manifest layers, and emit a TRACE TRO for citations."
+          subtitle="A policyengine.py release pins a country model to an exact certified data artifact. Pin the bundle in requirements, verify the two manifest layers, and emit a TRACE TRO for citations."
         />
         <div className="mx-auto max-w-6xl">
           <TopicSection

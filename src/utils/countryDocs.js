@@ -653,6 +653,8 @@ result = pe.us.calculate_household(
     ],
     # Tax-unit inputs (filing status, etc.)
     tax_unit={"filing_status": "JOINT"},
+    # Each married couple and each single person is a marital unit of their own.
+    marital_unit=[{"members": [0, 1]}, {"members": [2]}, {"members": [3]}],
     # State selects state rules. Use national SPM thresholds for this example.
     household={"state_code": "TX"},
     # Year determines which parameter values apply.
@@ -660,8 +662,8 @@ result = pe.us.calculate_household(
     spm={"geography_kind": "national"},
 )
 
-# Attribute access on the typed result. Group entities (tax_unit, spm_unit,
-# household) are single objects; person sections are lists (result.person[0]).
+# Attribute access on the typed result. One dict (or none) for a group entity
+# gives one object. A list of groups gives a list, as people do.
 print(f"Net income: \${result.household.household_net_income:,.0f}")
 print(f"EITC: \${result.tax_unit.eitc:,.0f}")
 print(f"SNAP: \${result.spm_unit.snap:,.0f}")`;
@@ -688,7 +690,7 @@ result = pe.uk.calculate_household(
 # Attribute access on the typed result. Group entities (benunit, household)
 # are single objects; person sections are lists (result.person[0]).
 
-print(f"Net income: \u00a3{result.household.hbai_household_net_income:,.0f}")
+print(f"HBAI net income: \u00a3{result.household.hbai_household_net_income:,.0f}")
 print(f"Child benefit: \u00a3{result.benunit.child_benefit:,.0f}")
 print(f"Universal credit: \u00a3{result.benunit.universal_credit:,.0f}")`;
 }
@@ -706,8 +708,7 @@ result = pe.us.calculate_household(
 )
 
 # Entity sections are attribute access, not dict access.
-# Person-level sections are lists (one entry per person).
-# Group entities (tax_unit, household) are single objects.
+# People are a list. The tax unit and the household are one object each here.
 print(result.person[0].employment_income)
 print(result.tax_unit.income_tax)
 print(result.household.household_tax)`;
@@ -954,9 +955,8 @@ print(
     }
 )
 
-print("person variables:", ["employment_income", "ssi", "medicare_cost"])
-print("tax-unit variables:", ["income_tax", "state_income_tax", "eitc"])
-print("household variables:", ["household_net_income", "household_tax"])`;
+print("tax-unit variables:", list(output.tax_unit.columns))
+print("household variables:", list(output.household.columns))`;
   }
 
   return `# simulation comes from the setup step above
@@ -970,9 +970,8 @@ print(
     }
 )
 
-print("person variables:", ["employment_income", "income_tax"])
-print("benunit variables:", ["universal_credit", "child_benefit"])
-print("household variables:", ["household_net_income", "household_tax"])`;
+print("benefit-unit variables:", list(output.benunit.columns))
+print("household variables:", list(output.household.columns))`;
 }
 
 export function getPolicyengineHouseholdAxisExample(country) {
@@ -987,16 +986,15 @@ result = pe.us.calculate_household(
         {"age": 5},
     ],
     tax_unit={"filing_status": "JOINT"},
+    marital_unit=[{"members": [0, 1]}, {"members": [2]}, {"members": [3]}],
     household={"state_code": "TX"},
     year=2026,
     spm={"geography_kind": "national"},
 )
 
-# Person-level sections are lists; group entities are single objects.
-print("person axis:", len(result.person))
-print("tax_unit axis:", 1)
-print("spm_unit axis:", 1)
-print("household axis:", 1)
+# People and marital units came in as lists, so their results are lists.
+print("people:", len(result.person))
+print("marital units:", len(result.marital_unit))
 
 print(result.person[0].employment_income)
 print(result.tax_unit.eitc)
@@ -1017,9 +1015,8 @@ result = pe.uk.calculate_household(
     year=2026,
 )
 
-print("person axis:", len(result.person))
-print("benunit axis:", 1)
-print("household axis:", 1)
+# People are a list. The benefit unit and the household are one object each.
+print("people:", len(result.person))
 
 print(result.person[0].employment_income)
 print(result.benunit.universal_credit)
@@ -1044,6 +1041,7 @@ for income in employment_incomes:
             {"age": 5},
         ],
         tax_unit={"filing_status": "SINGLE"},
+        marital_unit=[{"members": [0]}, {"members": [1]}, {"members": [2]}],
         household={"state_code": "CA"},
         year=2026,
         spm={"geography_kind": "national"},
@@ -1137,11 +1135,16 @@ print(plain.head())`;
   return `import pandas as pd
 
 # simulation comes from the setup step above
-plain = pd.DataFrame(
-    simulation.output_dataset.data.person[
-        ["universal_credit", "is_child", "person_weight"]
-    ]
+people = simulation.output_dataset.data.map_to_entity(
+    source_entity="benunit",
+    target_entity="person",
+    columns=["universal_credit"],
+    how="project",
 )
+
+plain = pd.DataFrame(people[["universal_credit"]])
+plain["is_child"] = simulation.output_dataset.data.person["is_child"].to_numpy()
+plain["person_weight"] = simulation.output_dataset.data.person["person_weight"].to_numpy()
 
 uc_people = plain.loc[
     plain["universal_credit"] > 0,
@@ -1163,7 +1166,7 @@ export function getPolicyengineTimeSeriesExample(country) {
 from policyengine.core import Simulation
 from policyengine.outputs import ChangeAggregate, ChangeAggregateType
 
-# Compare household net income over ten years.
+# Effect of a reform on household net income in each of ten years.
 years = list(range(2026, 2036))
 datasets = pe.us.ensure_datasets(
     years=years,
@@ -1205,14 +1208,14 @@ last = annual_changes[-1][1]
 print(f"{len(years)}-year total: \${total_change:,.1f}B")
 if first > 0 and last >= 0:
     cagr = (last / first) ** (1 / (len(years) - 1)) - 1
-    print(f"CAGR: {cagr:.2%}")`;
+    print(f"Average growth of the effect: {cagr:.2%} a year")`;
   }
 
   return `import policyengine as pe
 from policyengine.core import Simulation
 from policyengine.outputs import ChangeAggregate, ChangeAggregateType
 
-# Compare household net income over five years.
+# Effect of a reform on household net income in each of five years.
 years = list(range(2026, 2031))
 datasets = pe.uk.ensure_datasets(
     years=years,
@@ -1254,16 +1257,16 @@ last = annual_changes[-1][1]
 print(f"{len(years)}-year total: \u00a3{total_change:,.1f}bn")
 if first > 0 and last >= 0:
     cagr = (last / first) ** (1 / (len(years) - 1)) - 1
-    print(f"CAGR: {cagr:.2%}")`;
+    print(f"Average growth of the effect: {cagr:.2%} a year")`;
 }
 
 export function getPolicyengineMicrosimAlignmentExample(country) {
   if (country.id === 'us') {
-    return `# Old mental model:
+    return `# With the country package:
 #   from policyengine_us import Microsimulation
 #   sim = Microsimulation(dataset=...)
 #
-# New policyengine.py mental model:
+# With policyengine.py:
 #   import policyengine as pe
 #   datasets = pe.us.ensure_datasets(...)
 #   simulation = Simulation(dataset=dataset, tax_benefit_model_version=pe.us.model)
@@ -1278,11 +1281,11 @@ print(simulation.release_bundle["bundle_id"])
 print(type(simulation.output_dataset.data.household).__name__)`;
   }
 
-  return `# Old mental model:
+  return `# With the country package:
 #   from policyengine_uk import Microsimulation
 #   sim = Microsimulation(dataset=...)
 #
-# New policyengine.py mental model:
+# With policyengine.py:
 #   import policyengine as pe
 #   datasets = pe.uk.ensure_datasets(...)
 #   simulation = Simulation(dataset=dataset, tax_benefit_model_version=pe.uk.model)
@@ -1331,7 +1334,7 @@ deciles = calculate_decile_impacts(
 decile_df = deciles.dataframe[
     ["decile", "baseline_mean", "reform_mean", "absolute_change"]
 ]
-print(decile_df.head().to_string(index=False))
+print(decile_df.to_string(index=False))
 
 # Program-by-program stats for programs in the default output set.
 programs = []
@@ -1391,27 +1394,19 @@ deciles = analysis.decile_impacts.dataframe[
 programs = analysis.program_statistics.dataframe[
     ["program_name", "change"]
 ]
-print(deciles.head().to_string(index=False))
-print(programs.head().to_string(index=False))
+print(deciles.to_string(index=False))
+print(programs.to_string(index=False))
 print(
     f"baseline Gini: {analysis.baseline_inequality.gini:.4f}, "
     f"reform Gini: {analysis.reform_inequality.gini:.4f}"
 )`;
 }
 
-export function getPolicyengineProgramExample(country) {
-  if (country.id === 'us') {
-    return `# programs list comes from the manual composition step above.
-import pandas as pd
-print(pd.DataFrame(programs).to_string(index=False))`;
-  }
-
+export function getPolicyengineProgramExample() {
   return `# analysis comes from the full reform analysis step above
-programs = analysis.program_statistics.dataframe[
-    ["program_name", "change"]
-]
+programs = analysis.program_statistics.dataframe
 
-print(programs.head().to_string(index=False))`;
+print(programs.to_string(index=False))`;
 }
 
 export function getPolicyengineRegionalExample(country) {
@@ -1436,15 +1431,16 @@ simulation = Simulation(
 simulation.ensure()
 
 # Aggregate supports filter_variable / filter_variable_eq for region slicing.
-ca_eitc = Aggregate(
-    simulation=simulation,
-    variable="eitc",
-    aggregate_type=AggregateType.SUM,
-    filter_variable="state_code",
-    filter_variable_eq="CA",
-)
-ca_eitc.run()
-print(f"California EITC: \${ca_eitc.result / 1e9:.1f}B")`;
+for state in ("CA", "TX"):
+    eitc = Aggregate(
+        simulation=simulation,
+        variable="eitc",
+        aggregate_type=AggregateType.SUM,
+        filter_variable="state_code",
+        filter_variable_eq=state,
+    )
+    eitc.run()
+    print(f"{state} EITC: \${eitc.result / 1e9:.1f}B")`;
   }
 
   return `import policyengine as pe
@@ -1464,19 +1460,20 @@ simulation = Simulation(
 )
 simulation.ensure()
 
-london_uc = Aggregate(
-    simulation=simulation,
-    variable="universal_credit",
-    aggregate_type=AggregateType.SUM,
-    filter_variable="region",
-    filter_variable_eq="LONDON",
-)
-london_uc.run()
-print(f"London universal credit: \u00a3{london_uc.result / 1e9:.1f}bn")`;
+for region in ("LONDON", "NORTH_WEST"):
+    uc = Aggregate(
+        simulation=simulation,
+        variable="universal_credit",
+        aggregate_type=AggregateType.SUM,
+        filter_variable="region",
+        filter_variable_eq=region,
+    )
+    uc.run()
+    print(f"{region} universal credit: \u00a3{uc.result / 1e9:.1f}bn")`;
 }
 
 export function getPolicyengineReleaseBundleExample() {
-  return `# After running a simulation, inspect the certified runtime bundle
+  return `# simulation comes from any population example on this page.
 print(simulation.release_bundle)`;
 }
 
@@ -1538,9 +1535,11 @@ def family_with_children(num_children: int, state: str = "CA", year: int = 2026)
     ]
     for i in range(num_children):
         people.append({"age": max(1, 10 - i)})
+    children = [{"members": [2 + i]} for i in range(num_children)]
     return pe.us.calculate_household(
         people=people,
         tax_unit={"filing_status": "JOINT"},
+        marital_unit=[{"members": [0, 1]}, *children],
         household={"state_code": state},
         year=year,
         spm={"geography_kind": "national"},
@@ -1636,7 +1635,7 @@ print(household_net_income.head())`;
 
 export function getPolicyengineStructuralReformExample() {
   return `# policyengine.py's reform= / policy= accept parametric (dict) reforms only.
-# For structural reforms - swapping a formula, adding a variable, neutralising
+# For structural reforms - swapping a formula, adding a variable, neutralizing
 # a program - drop to the country package directly. Pin policyengine-us
 # explicitly (this path lives outside the policyengine.py reproducibility
 # boundary).
@@ -1674,7 +1673,7 @@ GRAY = "#4B5563"      # colors.gray[600]
 INK = "#101828"
 INTER = "Inter, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif"
 
-# earnings_grid comes from the variation step above.
+# earnings_grid comes from the household variation example.
 fig = go.Figure()
 fig.add_trace(
     go.Scatter(
