@@ -117,6 +117,11 @@ describe.each(SUPPORTED_COUNTRY_IDS)('%s guide regression', (id) => {
     }
   });
 
+  it('says what net income counts beside the US household example only', () => {
+    const { html } = render();
+    expect(html.includes('of premium tax credit for Marketplace health coverage')).toBe(id === 'us');
+  });
+
   it('documents an unpinned install and the release used for outputs', () => {
     const { html, blocks } = render();
     expect(blocks[0].code).toBe(`pip install "policyengine[${id}]"`);

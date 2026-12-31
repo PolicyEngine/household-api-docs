@@ -306,6 +306,7 @@ export default function PythonDocsContent({ country }) {
           output: isUS
             ? 'Net income: $65,249\nEITC: $5,454\nSNAP: $3,213'
             : 'Net income: £42,621\nChild benefit: £2,337\nUniversal credit: £14,662',
+          note: isUS && 'Net income counts refundable credits, here including $14,003 of premium tax credit for Marketplace health coverage. It doesn’t subtract the premium.',
         },
       ],
     },
