@@ -327,11 +327,6 @@ export default function PythonDocsContent({ country }) {
             ? '50000.0\n3820.0\n9295.1005859375'
             : '3486.0\n6283.021484375\n31322.62109375',
         },
-        {
-          title: 'map_to_entity aggregation rules',
-          language: 'python',
-          code: getPolicyengineMapToAggregationExample(country),
-        },
       ],
     },
     variation: {
@@ -492,9 +487,19 @@ export default function PythonDocsContent({ country }) {
         'Previously the guide split this across array shapes, map_to behaviour, and calculate_dataframe(). In policyengine.py, those ideas collapse into one entity-output surface: variables live on entity-indexed tables, you can map between entities directly, and the tabular data is already attached as MicroDataFrame objects.',
       blocks: [
         {
+          title: 'Set up the population simulation',
+          language: 'python',
+          code: getPolicyengineDatasetExample(country),
+        },
+        {
           title: 'Inspect entity axes in the output dataset',
           language: 'python',
           code: getPolicyengineAxisExample(country),
+        },
+        {
+          title: 'map_to_entity aggregation rules',
+          language: 'python',
+          code: getPolicyengineMapToAggregationExample(country),
         },
         {
           title: 'Map outputs between entities',
