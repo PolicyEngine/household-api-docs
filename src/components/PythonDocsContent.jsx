@@ -486,7 +486,7 @@ export default function PythonDocsContent({ country }) {
     setup: {
       title: 'Representative datasets replace the old Microsimulation entry point',
       body:
-        `For population analysis, move to dataset-backed Simulation objects. pe.${country.id}.ensure_datasets() is the entry point: it loads cached HDF5 datasets when present and otherwise downloads and uprates them. Simulation.ensure() is the new canonical run method - it loads a cached result if available, otherwise runs and caches. pe.${country.id}.model supplies the pinned TaxBenefitModelVersion.`,
+        `For population analysis, move to dataset-backed Simulation objects. pe.${country.id}.ensure_datasets() is the entry point: it ${isUS ? 'loads cached HDF5 datasets when present and otherwise downloads and uprates them' : 'returns one dataset for each year you request'}. Simulation.ensure() is the new canonical run method - it loads a cached result if available, otherwise runs and caches. pe.${country.id}.model supplies the pinned TaxBenefitModelVersion.`,
       blocks: [
         {
           title: `${country.adjective} dataset-backed simulation`,

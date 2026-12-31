@@ -95,6 +95,12 @@ describe.each(SUPPORTED_COUNTRY_IDS)('%s guide regression', (id) => {
     });
   });
 
+  it('describes the datasets each country loads', () => {
+    const { html, blocks } = render('impact', 'setup', 'manifests');
+    const page = html + blocks.map(block => block.code).join('');
+    expect(/download|hugging ?face/i.test(page)).toBe(id === 'us');
+  });
+
   it('places aggregation after simulation setup only in population outputs', () => {
     const title = 'map_to_entity aggregation rules';
     expect(render('outputs').blocks.some(block => block.title === title)).toBe(false);

@@ -800,8 +800,7 @@ print(output.household[["household_net_income", "household_tax"]].head())`;
 from policyengine.core import Simulation
 
 year = 2026
-# ensure_datasets downloads from HuggingFace on first run, caches locally,
-# and returns a {"<stem>_<year>": Dataset} dict.
+# ensure_datasets returns a {"<stem>_<year>": Dataset} dict.
 datasets = pe.uk.ensure_datasets(
     years=[year],
     data_folder="./data",
@@ -1854,8 +1853,8 @@ export function getPolicyengineManifestExample(country) {
 #      together at runtime. This is the user-facing reproducibility boundary.
 #
 # policyengine.py ships a bundled country manifest for each supported release.
-# get_release_manifest() returns the certified runtime bundle; the data build
-# manifest is fetched separately (from HuggingFace) via get_data_release_manifest.
+# get_release_manifest() returns the certified runtime bundle, and
+# get_data_release_manifest() returns the data build manifest.
 from policyengine.provenance.manifest import (
     DataReleaseManifestUnavailableError,
     get_data_release_manifest,
@@ -1869,14 +1868,13 @@ print("certified model version:", country_manifest.certification.certified_for_m
 print("data build_id:", country_manifest.certified_data_artifact.build_id)
 print("compatibility basis:", country_manifest.certification.compatibility_basis)
 
-# The data build manifest lives with the data release. The fetch can fail
-# offline or when the manifest has not yet been published for a build.
+# DataReleaseManifestUnavailableError means that the manifest couldn't be read.
 try:
     data_manifest = get_data_release_manifest("${countryId}")
     print("data manifest build_id:", data_manifest.build.build_id)
     print("built with model:", data_manifest.build.built_with_model_package.version)
 except DataReleaseManifestUnavailableError:
-    # The bundled fields above are still available offline.
+    # The fields above come from the installed package.
     pass`;
 }
 
