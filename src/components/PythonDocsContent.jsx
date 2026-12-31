@@ -639,7 +639,7 @@ data manifest unavailable: Could not fetch the data release manifest from Huggin
     trace: {
       title: 'Emit and validate TRACE Transparent Research Objects',
       body:
-        'TRACE (Transparent Research And Citation Exchange) is a JSON-LD standard for describing analytical artifacts. policyengine.py emits two TRO kinds and ships a CLI for both generation and schema validation. Every content hash is computed over the canonical JSON serialization used by policyengine.provenance.trace.canonical_json_bytes, so any third-party verifier can reproduce the hashes exactly.',
+        'TRACE (Transparent Research And Citation Exchange) describes analytical artifacts in JSON-LD. Simulation TROs hash the bundle TRO, reform, results, and any input, request, or runtime payloads as canonical JSON using policyengine.provenance.trace.canonical_json_bytes. Dataset and model wheel hashes cover the file bytes. Bundle and data release manifests use the recorded SHA-256 of their source bytes when available and canonical JSON otherwise.',
       reference: [
         {
           term: 'Bundle TRO',
