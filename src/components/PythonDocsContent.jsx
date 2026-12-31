@@ -1,6 +1,6 @@
 'use client';
 
-import { useCallback, useRef, useState } from 'react';
+import { Fragment, useCallback, useRef, useState } from 'react';
 import CodeBlock from './CodeBlock';
 import {
   getPolicyengineAggregateExample,
@@ -33,6 +33,7 @@ import {
   getPolicyengineVisualizationExample,
   getPolicyengineWeightingExample,
   getPythonInstallExample,
+  PYTHON_GUIDE_VERSION,
 } from '@/utils/countryDocs';
 
 const HOUSEHOLD_TOPICS = [
@@ -186,15 +187,17 @@ function TopicSection({
         </div>
         <div className="mt-6">
           {panel.blocks.map((block) => (
-            <CodeBlock
-              key={block.title}
-              code={block.code}
-              language={block.language}
-              title={block.title}
-              output={block.output}
-              outputImage={block.outputImage}
-              outputImageAlt={block.outputImageAlt}
-            />
+            <Fragment key={block.title}>
+              <CodeBlock
+                code={block.code}
+                language={block.language}
+                title={block.title}
+                output={block.output}
+                outputImage={block.outputImage}
+                outputImageAlt={block.outputImageAlt}
+              />
+              {block.note && <p className="mt-2 text-sm text-text-secondary">{block.note}</p>}
+            </Fragment>
           ))}
         </div>
 
@@ -268,6 +271,12 @@ function ReferenceTable({ columns, rows }) {
 
 export default function PythonDocsContent({ country }) {
   const isUS = country.id === 'us';
+  const bundleId = `${country.id}-${PYTHON_GUIDE_VERSION}`;
+  const modelVersion = isUS ? '2.230.2' : '3.11.1';
+  const dataset = isUS ? 'microcosm_us_2024' : 'microcosm_uk_2024_25';
+  const buildId = isUS
+    ? 'populace-us-2024-3b3de63-5f8ee819d241-20261216T170247Z'
+    : 'uk-frs-calibration-attempt-20261219T200441Z-ec078bb0';
   const [householdTopic, setHouseholdTopic] = useState('impact');
   const [analysisTopic, setAnalysisTopic] = useState('setup');
   const [reproTopic, setReproTopic] = useState('bundle');
@@ -288,13 +297,14 @@ export default function PythonDocsContent({ country }) {
           title: `Install ${country.pythonGuidePackage} for ${country.adjective}`,
           language: 'bash',
           code: getPythonInstallExample(country),
+          note: `The outputs on this page come from policyengine ${PYTHON_GUIDE_VERSION}, and newer releases may give different numbers.`,
         },
         {
           title: `${country.adjective} household impact`,
           language: 'python',
           code: getPolicyengineHouseholdImpactExample(country),
           output: isUS
-            ? 'Net income: $51,313\nEITC: $5,454\nSNAP: $3,234'
+            ? 'Net income: $65,249\nEITC: $5,454\nSNAP: $3,213'
             : 'Net income: £42,621\nChild benefit: £2,337\nUniversal credit: £14,662',
         },
       ],
@@ -309,7 +319,7 @@ export default function PythonDocsContent({ country }) {
           language: 'python',
           code: getPolicyengineHouseholdAxisExample(country),
           output: isUS
-            ? 'person axis: 4\ntax_unit axis: 1\nspm_unit axis: 1\nhousehold axis: 1\n40000.0\n5454.2958984375\n51313.08203125'
+            ? 'person axis: 4\ntax_unit axis: 1\nspm_unit axis: 1\nhousehold axis: 1\n40000.0\n5454.2958984375\n65249.171875'
             : 'person axis: 4\nbenunit axis: 1\nhousehold axis: 1\n30000.0\n14662.0205078125\n42291.01953125',
         },
       ],
@@ -324,7 +334,7 @@ export default function PythonDocsContent({ country }) {
           language: 'python',
           code: getPolicyengineHouseholdOutputExample(country),
           output: isUS
-            ? '50000.0\n3820.0\n9295.1005859375'
+            ? '50000.0\n3820.0\n5914.6513671875'
             : '3486.0\n6283.021484375\n31322.62109375',
         },
       ],
@@ -339,12 +349,12 @@ export default function PythonDocsContent({ country }) {
           language: 'python',
           code: getPolicyengineHouseholdVariationExample(country),
           output: isUS
-            ? ` employment_income  household_net_income        eitc        snap
-                 0          24279.585938    0.000000 6680.165039
-             20000          43067.441406 7316.000000 3149.165039
-             40000          44403.710938 3923.233887    0.000000
-             60000          55664.906250    0.000000    0.000000
-             80000          68616.531250    0.000000    0.000000`
+            ? ` employment_income  household_net_income        eitc   snap
+                 0          23582.361328    0.000000 6015.0
+             20000          43035.183594 7316.000000 3135.0
+             40000          51662.859375 3923.233887  642.0
+             60000          59478.546875    0.000000    0.0
+             80000          79428.515625    0.000000    0.0`
             : ` employment_income  hbai_household_net_income  universal_credit  child_benefit
                  0               25573.000000      22985.599609    2337.399902
              10000               34298.957031      21711.558594    2337.399902
@@ -419,6 +429,15 @@ export default function PythonDocsContent({ country }) {
       eitc_investment_income_eligible<2026, (default)> = [ True]
       eitc_demographic_eligible<2026, (default)> = [ True]
       filer_meets_eitc_identification_requirements<2026, (default)> = [ True]
+      foreign_earned_income_exclusion<2026, (default)> = [0.]
+      foreign_earned_income_exclusion_gross<2026, (default)> = [0.]
+      section_911_excluded_income<2026, (default)> = [0.]
+      foreign_earned_income_exclusion_amount<2026, (default)> = [0.]
+      foreign_housing_exclusion<2026, (default)> = [0.]
+      foreign_earned_income_exclusion_allocable_deductions<2026, (default)> = [0.]
+      foreign_housing_deduction<2026, (default)> = [0.]
+      foreign_earned_income_exclusion_disallowed_deductions<2026, (default)> = [0.]
+      eitc_marital_eligible<2026, (default)> = [ True]
     takes_up_eitc<2026, (default)> = [ True]
     eitc_maximum<2026, (default)> = [664.]
       eitc_child_count<2026, (default)> = [0]
@@ -477,7 +496,7 @@ export default function PythonDocsContent({ country }) {
           title: 'Old Microsimulation mental model -> new Simulation mental model',
           language: 'python',
           code: getPolicyengineMicrosimAlignmentExample(country),
-          output: isUS ? 'us-6.20.3\nMicroDataFrame' : 'uk-6.20.3\nMicroDataFrame',
+          output: `${bundleId}\nMicroDataFrame`,
         },
       ],
     },
@@ -597,17 +616,11 @@ export default function PythonDocsContent({ country }) {
           title: 'Pin the release and capture the bundle',
           language: 'python',
           code: getPolicyenginePinBundleExample(country),
-          output: isUS
-            ? `bundle_id: us-6.20.3
-country: us
-model: policyengine-us 2.2.2
+          output: `bundle_id: ${bundleId}
+country: ${country.id}
+model: policyengine-${country.id} ${modelVersion}
 data: microcosm-data 0.1.0
-dataset: ./data/populace_us_2024_year_2026.h5`
-            : `bundle_id: uk-6.20.3
-country: uk
-model: policyengine-uk 2.179.2
-data: microcosm-data 0.1.0
-dataset: ./data/microcosm_uk_2024_25_year_2026.h5`,
+dataset: ./data/${dataset}_year_2026.h5`,
         },
       ],
     },
@@ -620,19 +633,11 @@ dataset: ./data/microcosm_uk_2024_25_year_2026.h5`,
           title: 'Read both manifests',
           language: 'python',
           code: getPolicyengineManifestExample(country),
-          output: isUS
-            ? `runtime bundle: us-6.20.3
-certified dataset: populace_us_2024
-certified model version: 2.2.2
-data build_id: populace-us-2024-spm-20260915
-compatibility basis: legacy_compatible_model_package
-data manifest unavailable: Could not fetch the data release manifest from Hugging Face.`
-            : `runtime bundle: uk-6.20.3
-certified dataset: microcosm_uk_2024_25
-certified model version: 2.179.2
-data build_id: uk-frs-calibration-attempt-20261122T100732Z-b891aa69
-compatibility basis: built_with_model_package
-data manifest unavailable: Could not fetch the data release manifest from Hugging Face.`,
+          output: `runtime bundle: ${bundleId}
+certified dataset: ${dataset}
+certified model version: ${modelVersion}
+data build_id: ${buildId}
+compatibility basis: compatibility_checked_exact_pair`,
         },
       ],
     },
@@ -667,13 +672,8 @@ data manifest unavailable: Could not fetch the data release manifest from Huggin
           title: 'Emit a bundle TRO from Python (with graceful fallback)',
           language: 'python',
           code: getPolicyengineTraceExportExample(country),
-          output: isUS
-            ? `data manifest unavailable: Could not fetch the data release manifest from Hugging Face.
-wrote TRO to outputs/trace.tro.jsonld
-country: us`
-            : `data manifest unavailable: Could not fetch the data release manifest from Hugging Face.
-wrote TRO to outputs/trace.tro.jsonld
-country: uk`,
+          output: `wrote TRO to outputs/trace.tro.jsonld
+country: ${country.id}`,
         },
         {
           title: 'CLI one-liners',
@@ -682,10 +682,10 @@ country: uk`,
           output: isUS
             ? `# policyengine release-manifest us (excerpt)
 {
-  "bundle_id": "us-6.20.3",
+  "bundle_id": "${bundleId}",
   "certification": {
     "built_with_model_git_sha": null,
-    "built_with_model_version": "2.2.1",
+    "built_with_model_version": "2.145.3",
     ...
 
 # policyengine trace-tro us --out us.trace.tro.jsonld writes the file.
@@ -693,10 +693,10 @@ country: uk`,
 ok: us.trace.tro.jsonld`
             : `# policyengine release-manifest uk (excerpt)
 {
-  "bundle_id": "uk-6.20.3",
+  "bundle_id": "${bundleId}",
   "certification": {
     "built_with_model_git_sha": null,
-    "built_with_model_version": "2.179.2",
+    "built_with_model_version": "2.180.0",
     ...
 
 # policyengine trace-tro uk --out uk.trace.tro.jsonld writes the file.
@@ -707,13 +707,9 @@ ok: uk.trace.tro.jsonld`,
           title: 'Chain a simulation TRO onto a bundle TRO',
           language: 'python',
           code: getPolicyengineSimulationTroExample(country),
-          output: isUS
-            ? `bundle fingerprint: 118807f5c952887c ...
-policyengine version: 6.20.3
-wrote simulation TRO to outputs/us-simulation-tro/us.simulation.trace.tro.jsonld`
-            : `bundle fingerprint: f34bc3199e85dbb3 ...
-policyengine version: 6.20.3
-wrote simulation TRO to outputs/uk-simulation-tro/uk.simulation.trace.tro.jsonld`,
+          output: `bundle fingerprint: ${isUS ? 'e4cffb0f201ea691' : 'aea6d1662ffb35a9'} ...
+policyengine version: ${PYTHON_GUIDE_VERSION}
+wrote simulation TRO to outputs/${country.id}-simulation-tro/${country.id}.simulation.trace.tro.jsonld`,
         },
       ],
     },
@@ -871,9 +867,7 @@ wrote simulation TRO to outputs/uk-simulation-tro/uk.simulation.trace.tro.jsonld
               code={getPolicyengineReleaseBundleExample()}
               language="python"
               title="Inspect the certified runtime bundle"
-              output={isUS
-                ? `{'bundle_id': 'us-6.20.3', 'country_id': 'us', 'policyengine_version': '6.20.3', 'model_package': 'policyengine-us', 'model_version': '2.2.2', 'data_package': 'microcosm-data', 'data_version': '0.1.0', 'certified_data_build_id': 'populace-us-2024-spm-20260915', 'compatibility_basis': 'legacy_compatible_model_package', ...}`
-                : `{'bundle_id': 'uk-6.20.3', 'country_id': 'uk', 'policyengine_version': '6.20.3', 'model_package': 'policyengine-uk', 'model_version': '2.179.2', 'data_package': 'microcosm-data', 'data_version': '0.1.0', 'certified_data_build_id': 'uk-frs-calibration-attempt-20261122T100732Z-b891aa69', 'compatibility_basis': 'built_with_model_package', ...}`}
+              output={`{'bundle_id': '${bundleId}', 'country_id': '${country.id}', 'policyengine_version': '${PYTHON_GUIDE_VERSION}', 'model_package': 'policyengine-${country.id}', 'model_version': '${modelVersion}', 'data_package': 'microcosm-data', 'data_version': '0.1.0', 'certified_data_build_id': '${buildId}', 'compatibility_basis': 'compatibility_checked_exact_pair', ...}`}
             />
           </div>
           <div className="mt-6 grid gap-5 md:grid-cols-3">

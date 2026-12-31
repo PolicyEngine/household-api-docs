@@ -1,3 +1,5 @@
+export const PYTHON_GUIDE_VERSION = '6.31.6';
+
 const US_REQUEST_HOUSEHOLD = {
   people: {
     you: {
@@ -1813,7 +1815,7 @@ fig.show()`;
 export function getPolicyenginePinBundleExample(country) {
   const pkg = country.id === 'us' ? 'policyengine[us]' : 'policyengine[uk]';
   return `# Step 1: pin the exact policyengine.py release in your environment.
-# pip install "${pkg}==6.20.3"
+# pip install "${pkg}==${PYTHON_GUIDE_VERSION}"
 
 # Step 2: capture the certified runtime bundle next to every output you save.
 import json
@@ -1873,8 +1875,9 @@ try:
     data_manifest = get_data_release_manifest("${countryId}")
     print("data manifest build_id:", data_manifest.build.build_id)
     print("built with model:", data_manifest.build.built_with_model_package.version)
-except DataReleaseManifestUnavailableError as error:
-    print("data manifest unavailable:", error)`;
+except DataReleaseManifestUnavailableError:
+    # The bundled fields above are still available offline.
+    pass`;
 }
 
 export function getPolicyengineTraceCliExample(country) {
@@ -1977,8 +1980,7 @@ Path("outputs").mkdir(exist_ok=True)
 
 try:
     data_manifest = get_data_release_manifest("${cid}")
-except DataReleaseManifestUnavailableError as error:
-    print("data manifest unavailable:", error)
+except DataReleaseManifestUnavailableError:
     data_manifest = None
 
 tro = build_trace_tro_from_release_bundle(country_manifest, data_manifest)
