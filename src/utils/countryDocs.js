@@ -1633,9 +1633,8 @@ print(person_decile[["household_income_decile"]].head())
 print(household_net_income.head())`;
 }
 
-export function getPolicyengineStructuralReformExample(country) {
-  if (country.id === 'us') {
-    return `# policyengine.py's reform= / policy= accept parametric (dict) reforms only.
+export function getPolicyengineStructuralReformExample() {
+  return `# policyengine.py's reform= / policy= accept parametric (dict) reforms only.
 # For structural reforms - swapping a formula, adding a variable, neutralising
 # a program - drop to the country package directly. Pin policyengine-us
 # explicitly (this path lives outside the policyengine.py reproducibility
@@ -1654,30 +1653,6 @@ baseline_eitc = baseline.calculate("eitc", 2026).sum()
 reform_eitc = reform.calculate("eitc", 2026).sum()
 print(f"Baseline EITC: \${baseline_eitc / 1e9:.1f}B")
 print(f"Reform EITC: \${reform_eitc / 1e9:.1f}B")`;
-  }
-
-  return `# policy= accepts parametric (dict) reforms only. For structural reforms -
-# new variables, formula swaps - drop to the country package directly.
-# Pin policyengine-uk explicitly; structural reforms are outside the
-# policyengine.py reproducibility boundary.
-#
-# Pass the Reform class. The UK wrapper applies it to the tax-benefit system.
-from policyengine_uk import Microsimulation
-from policyengine_uk.model_api import Reform
-
-class NeutralizeUC(Reform):
-    def apply(self):
-        self.neutralize_variable("universal_credit")
-
-# UK Microsimulation requires an explicit dataset.
-dataset_uri = "hf://policyengine/policyengine-uk-data/enhanced_frs_2023_24.h5"
-baseline = Microsimulation(dataset=dataset_uri)
-reform = Microsimulation(dataset=dataset_uri, reform=NeutralizeUC)
-
-baseline_uc = baseline.calculate("universal_credit", 2026).sum()
-reform_uc = reform.calculate("universal_credit", 2026).sum()
-print(f"Baseline UC: \u00a3{baseline_uc / 1e9:.1f}bn")
-print(f"Reform UC: \u00a3{reform_uc / 1e9:.1f}bn")`;
 }
 
 export function getPolicyengineVisualizationExample(country) {

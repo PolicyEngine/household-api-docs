@@ -17,7 +17,7 @@ export default function ApiRecipesSection({ country }) {
           Checked calculation recipes
         </h2>
         <p className="mb-8 text-lg text-text-secondary">
-          These request bodies and response excerpts are generated against the current household API model version.
+          These request bodies and response bodies are generated against the current household API model version.
         </p>
 
         <div className="space-y-8">
@@ -37,7 +37,7 @@ export default function ApiRecipesSection({ country }) {
                 <CodeBlock
                   code={recipe.responseCode}
                   language="json"
-                  title="Response excerpt"
+                  title="Response body"
                 />
               </div>
             </article>

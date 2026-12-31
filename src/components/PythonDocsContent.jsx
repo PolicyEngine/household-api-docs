@@ -385,11 +385,11 @@ export default function PythonDocsContent({ country }) {
           code: getPolicyengineHouseholdReformExample(country),
           output: isUS ? 'Change in net income: $1,782' : 'Change in net income: £486',
         },
-        {
+        ...(isUS ? [{
           title: 'Structural reform escape hatch (country package)',
           language: 'python',
-          code: getPolicyengineStructuralReformExample(country),
-        },
+          code: getPolicyengineStructuralReformExample(),
+        }] : []),
       ],
     },
     trace: {
