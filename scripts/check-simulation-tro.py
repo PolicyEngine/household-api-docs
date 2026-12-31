@@ -1,7 +1,8 @@
 #!/usr/bin/env python3
-"""Verify both simulated TRACE exports offline with policyengine==6.20.3."""
+"""Run python scripts/check-simulation-tro.py with Node and the guide's policyengine release."""
 
 from contextlib import chdir
+from importlib.metadata import version
 from importlib.resources import files
 import json
 import os
@@ -13,11 +14,11 @@ from tempfile import TemporaryDirectory
 ROOT = Path(__file__).resolve().parents[1]
 
 BUILD_EXAMPLES = """
-import { getCountryDoc, getPolicyengineSimulationTroExample } from './src/utils/countryDocs.js';
+import { getCountryDoc, getPolicyengineSimulationTroExample, PYTHON_GUIDE_VERSION } from './src/utils/countryDocs.js';
 
-console.log(JSON.stringify(Object.fromEntries(
+console.log(JSON.stringify([PYTHON_GUIDE_VERSION, Object.fromEntries(
   ['us', 'uk'].map(id => [id, getPolicyengineSimulationTroExample(getCountryDoc(id))]),
-)));
+)]));
 """
 
 
@@ -27,11 +28,13 @@ def disallow_network(event, args):
 
 
 def main():
-    examples = json.loads(subprocess.check_output(
+    guide_version, examples = json.loads(subprocess.check_output(
         ['node', '--input-type=module', '-e', BUILD_EXAMPLES],
         cwd=ROOT,
         text=True,
     ))
+    installed = version('policyengine')
+    assert installed == guide_version, (installed, guide_version)
     # This check needs the bundled TROs and verifier, with no country models.
     os.environ['POLICYENGINE_SKIP_COUNTRY_IMPORTS'] = '1'
     sys.addaudithook(disallow_network)
@@ -46,7 +49,11 @@ def main():
             bundle = files('policyengine').joinpath('data', 'bundle', f'{country}.trace.tro.jsonld')
 
             def fetch_bundle(url):
-                assert url.endswith(f'/{bundle.name}'), url
+                expected = (
+                    'https://raw.githubusercontent.com/PolicyEngine/policyengine.py/'
+                    f'{guide_version}/src/policyengine/data/bundle/{bundle.name}'
+                )
+                assert url == expected, (url, expected)
                 return bundle.read_bytes()
 
             report = verify_trace_tro_path(
