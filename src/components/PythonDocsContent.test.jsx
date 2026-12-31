@@ -122,6 +122,15 @@ describe.each(SUPPORTED_COUNTRY_IDS)('%s guide regression', (id) => {
     expect(html.includes('of premium tax credit for Marketplace health coverage')).toBe(id === 'us');
   });
 
+  it('keeps wide code inside its column on a phone', () => {
+    const { html } = render('impact', 'setup', 'trace');
+    const grids = html.match(/class="mt-8 grid [^"]*"/g);
+    expect(grids).toHaveLength(4);
+    grids.forEach(grid => expect(grid).toContain('grid-cols-1 '));
+    expect(html.match(/<dl class="[^"]*"/g)).toEqual([expect.stringContaining('grid-cols-1 ')]);
+    expect(html.match(/scroll-mt-20 break-words/g)).toHaveLength(3);
+  });
+
   it('documents an unpinned install and the release used for outputs', () => {
     const { html, blocks } = render();
     expect(blocks[0].code).toBe(`pip install "policyengine[${id}]"`);

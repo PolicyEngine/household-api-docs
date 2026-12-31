@@ -163,19 +163,19 @@ function TopicSection({
   }, [onChange]);
 
   return (
-    <div className="mt-8 grid gap-6 md:grid-cols-[260px_minmax(0,1fr)]">
+    <div className="mt-8 grid grid-cols-1 gap-6 md:grid-cols-[260px_minmax(0,1fr)]">
       <TopicSidebar
         items={items}
         selected={selected}
         onChange={handleChange}
       />
 
-      <div ref={contentRef} className="scroll-mt-20 rounded-2xl border border-border-light bg-white p-6 shadow-[0_12px_28px_rgba(15,23,42,0.06)]">
+      <div ref={contentRef} className="scroll-mt-20 break-words rounded-2xl border border-border-light bg-white p-6 shadow-[0_12px_28px_rgba(15,23,42,0.06)]">
         <div className="rounded-2xl border border-border-light bg-bg-secondary p-5">
           <h3 className="text-2xl font-semibold text-text-primary">{panel.title}</h3>
           <p className="mt-3 text-sm text-text-secondary">{panel.body}</p>
           {panel.reference && (
-            <dl className="mt-4 grid gap-2 text-sm sm:grid-cols-[max-content_1fr] sm:gap-x-4">
+            <dl className="mt-4 grid grid-cols-1 gap-2 text-sm sm:grid-cols-[max-content_1fr] sm:gap-x-4">
               {panel.reference.map(({ term, definition }) => (
                 <div key={term} className="contents">
                   <dt className="font-mono text-xs text-text-primary sm:pt-0.5">{term}</dt>
@@ -724,16 +724,16 @@ wrote simulation TRO to outputs/${country.id}-simulation-tro/${country.id}.simul
             Core concepts
           </p>
           <p className="mt-3 text-lg text-text-secondary">
-            The Python guide now follows the unified <code className="rounded bg-bg-secondary px-1.5 py-0.5 text-base">{country.pythonGuidePackage}</code>{' '}
+            The Python guide follows the unified <code className="rounded bg-bg-secondary px-1.5 py-0.5 text-base">{country.pythonGuidePackage}</code>{' '}
             package. Four concepts show up throughout the workflow:
           </p>
 
-          <div className="mt-6 grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+          <div className="mt-6 grid gap-4 break-words sm:grid-cols-2 lg:grid-cols-4">
             <div className="rounded-2xl border border-border-light bg-bg-secondary p-5">
               <h3 className="text-lg font-semibold text-text-primary">Household calculator</h3>
               <p className="mt-2 text-sm text-text-secondary">
                 Call <code className="rounded bg-white px-1 py-0.5 text-xs">pe.{country.id}.calculate_household(...)</code>{' '}
-                with plain Python dicts; the typed result exposes every variable in the model.
+                with plain Python dicts. The typed result holds each entity’s main variables, and <code className="rounded bg-white px-1 py-0.5 text-xs">extra_variables</code> adds any others you name.
               </p>
             </div>
             <div className="rounded-2xl border border-border-light bg-bg-secondary p-5">
@@ -765,7 +765,7 @@ wrote simulation TRO to outputs/${country.id}-simulation-tro/${country.id}.simul
             </div>
           </div>
 
-          <div className="mt-8 grid gap-6 md:grid-cols-2">
+          <div className="mt-8 grid grid-cols-1 gap-6 md:grid-cols-2">
             <div>
               <h3 className="text-lg font-semibold text-text-primary">{country.adjective} entity hierarchy</h3>
               <p className="mt-2 text-sm text-text-secondary">
