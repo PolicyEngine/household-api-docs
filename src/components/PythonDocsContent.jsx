@@ -531,9 +531,12 @@ export default function PythonDocsContent({ country }) {
       ],
     },
     reforms: {
-      title: `pe.${country.id}.economic_impact_analysis() is the full reform-analysis workflow`,
-      body:
-        `For baseline-vs-reform work, the package assembles decile impacts, ${country.id === 'us' ? 'program' : 'programme'} statistics, poverty, and inequality metrics in one call. Use ChangeAggregate for one number; use economic_impact_analysis for the full policy-analysis bundle.`,
+      title: isUS
+        ? 'Compare income deciles, program totals, and Gini indices'
+        : 'pe.uk.economic_impact_analysis() is the full reform-analysis workflow',
+      body: isUS
+        ? 'Use calculate_decile_impacts to compare net income by decile, ProgramStatistics to measure changes in selected taxes and benefits, and Inequality to calculate the Gini index before and after reform.'
+        : 'Call pe.uk.economic_impact_analysis() to calculate decile impacts, programme statistics, poverty, and inequality in one call.',
       blocks: [
         {
           title: 'Full reform analysis workflow',
@@ -752,7 +755,9 @@ wrote simulation TRO to outputs/uk-simulation-tro/uk.simulation.trace.tro.jsonld
               <p className="mt-2 text-sm text-text-secondary">
                 <code className="rounded bg-white px-1 py-0.5 text-xs">Aggregate</code>,{' '}
                 <code className="rounded bg-white px-1 py-0.5 text-xs">ChangeAggregate</code>, and{' '}
-                <code className="rounded bg-white px-1 py-0.5 text-xs">pe.{country.id}.economic_impact_analysis()</code>{' '}
+                <code className="rounded bg-white px-1 py-0.5 text-xs">
+                  {isUS ? 'calculate_decile_impacts()' : 'pe.uk.economic_impact_analysis()'}
+                </code>{' '}
                 turn simulations into analysis.
               </p>
             </div>
