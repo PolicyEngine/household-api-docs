@@ -269,10 +269,11 @@ describe.each(SUPPORTED_COUNTRY_IDS)('%s guide regression', (id) => {
         : 'HBAI net income uses its own list of income and deductions and sets negative totals to zero, while household_net_income adds benefits to market income and subtracts taxes and pension contributions.');
     });
 
-    it('says how much memory a population run takes, where it was measured', () => {
+    it('says what a population run needs before its first example', () => {
       const { html } = render();
-      if (id === 'us') expect(html).toContain('With the whole US file, one policy took 15 to 17 GB of memory and 20 to 25 minutes in our tests. Comparing two policies took up to 30 GB.');
-      else expect(html).not.toContain('GB of memory');
+      const end = `pe.${id}.model supplies the pinned TaxBenefitModelVersion.`;
+      expect(html).toContain(id === 'us' ? `${end} In our tests, running one policy for one year on the whole US file took 20 to 25 minutes and about 15 GB of RAM, reaching 17 GB including swap. Comparing two policies used up to 30 GB including swap. A laptop with 16 GB may need swap even for one policy.</p>` : `${end}</p>`);
+      if (id !== 'us') expect(html).not.toMatch(/GB of RAM|swap/);
     });
 
     it('names the result attributes and setup example', () => {

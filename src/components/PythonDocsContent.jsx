@@ -494,13 +494,12 @@ export default function PythonDocsContent({ country }) {
     setup: {
       title: 'Run a simulation on a representative dataset',
       body:
-        `For population analysis, use a Simulation with a dataset. pe.${country.id}.ensure_datasets() is the entry point: it ${isUS ? 'reuses a cached HDF5 file for each year if the format is current and the source matches, otherwise it downloads and uprates the data' : 'returns one dataset for each year you request'}. Simulation.ensure() loads a cached result if available, otherwise runs and caches. pe.${country.id}.model supplies the pinned TaxBenefitModelVersion.`,
+        `For population analysis, use a Simulation with a dataset. pe.${country.id}.ensure_datasets() is the entry point: it ${isUS ? 'reuses a cached HDF5 file for each year if the format is current and the source matches, otherwise it downloads and uprates the data' : 'returns one dataset for each year you request'}. Simulation.ensure() loads a cached result if available, otherwise runs and caches. pe.${country.id}.model supplies the pinned TaxBenefitModelVersion.${isUS ? ' In our tests, running one policy for one year on the whole US file took 20 to 25 minutes and about 15 GB of RAM, reaching 17 GB including swap. Comparing two policies used up to 30 GB including swap. A laptop with 16 GB may need swap even for one policy.' : ''}`,
       blocks: [
         {
           title: `${country.adjective} dataset-backed simulation`,
           language: 'python',
           code: getPolicyengineDatasetExample(country),
-          note: isUS && 'With the whole US file, one policy took 15 to 17 GB of memory and 20 to 25 minutes in our tests. Comparing two policies took up to 30 GB.',
         },
         {
           title: 'From the country package to policyengine.py',
