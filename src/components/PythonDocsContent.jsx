@@ -63,12 +63,12 @@ const REPRODUCIBILITY_TOPICS = [
 ];
 
 const US_ENTITY_ROWS = [
-  { entity: 'person', scope: 'Individual', examples: 'employment_income, age, is_disabled' },
-  { entity: 'marital_unit', scope: 'Married couple or single adult', examples: 'joint return grouping' },
+  { entity: 'person', scope: 'Individual', examples: 'employment_income, age, is_disabled, rent' },
+  { entity: 'marital_unit', scope: 'Married couple or unmarried person', examples: 'joint return grouping' },
   { entity: 'tax_unit', scope: 'Tax filing unit', examples: 'income_tax, ctc_value, eitc' },
   { entity: 'spm_unit', scope: 'SPM poverty unit', examples: 'snap, housing_assistance' },
   { entity: 'family', scope: 'Related-by-blood grouping', examples: 'family-level programs' },
-  { entity: 'household', scope: 'All people at one address', examples: 'household_net_income, state_fips, rent' },
+  { entity: 'household', scope: 'All people at one address', examples: 'household_net_income, state_fips' },
 ];
 
 const UK_ENTITY_ROWS = [
@@ -320,8 +320,8 @@ export default function PythonDocsContent({ country }) {
       title: 'Each entity is a section of the result',
       body:
         isUS
-          ? 'The result has one attribute per entity. people always gives a list. Pass one dict for a group entity and its section is one object. Pass a list of groups with members for marital_unit, family, spm_unit, or tax_unit and that section is a list. Give a household with children or other adults its marital units this way, because rules for couples read them.'
-          : 'The result has one attribute per entity. people gives a list with one entry per person. The benefit unit and the household are single objects.',
+          ? 'The result has one attribute per entity. result.person always gives a list. Pass one dict for a group entity and its section is one object. Pass a list of groups with members for marital_unit, family, spm_unit, or tax_unit and that section is a list. Give a household with children or other adults its marital units this way, because rules for couples read them.'
+          : 'The result has one attribute per entity. result.person gives a list with one entry per person. The benefit unit and the household are single objects.',
       blocks: [
         {
           title: 'See which sections are lists',
@@ -336,7 +336,7 @@ export default function PythonDocsContent({ country }) {
     outputs: {
       title: 'Read results as attributes',
       body:
-        'Outputs come back as a typed result with attribute access: result.person[0].age, result.tax_unit.income_tax, result.household.household_net_income. Unknown variables raise with a suggested fix; misplaced inputs raise with entity hints.',
+        `Outputs come back as a typed result with attribute access: result.person[0].age, ${isUS ? 'result.tax_unit.income_tax' : 'result.person[0].income_tax'}, result.household.household_net_income. Unknown variables raise with a suggested fix; misplaced inputs raise with entity hints.`,
       blocks: [
         {
           title: 'Inspect entity-level results',
