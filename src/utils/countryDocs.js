@@ -1135,16 +1135,14 @@ print(plain.head())`;
   return `import pandas as pd
 
 # simulation comes from the setup step above
-people = simulation.output_dataset.data.map_to_entity(
+data = simulation.output_dataset.data
+plain = pd.DataFrame(data.person[["is_child", "person_weight"]]).copy()
+plain["universal_credit"] = data.map_to_entity(
     source_entity="benunit",
     target_entity="person",
-    columns=["universal_credit"],
+    values=data.benunit["universal_credit"].to_numpy(),
     how="project",
-)
-
-plain = pd.DataFrame(people[["universal_credit"]])
-plain["is_child"] = simulation.output_dataset.data.person["is_child"].to_numpy()
-plain["person_weight"] = simulation.output_dataset.data.person["person_weight"].to_numpy()
+).to_numpy()
 
 uc_people = plain.loc[
     plain["universal_credit"] > 0,
@@ -1155,8 +1153,8 @@ uc_children = plain.loc[
     "person_weight",
 ].sum()
 
-print(f"People with UC entitlement: {uc_people:,.0f}")
-print(f"Children with UC entitlement: {uc_children:,.0f}")
+print(f"People in benefit units receiving UC: {uc_people:,.0f}")
+print(f"Children in benefit units receiving UC: {uc_children:,.0f}")
 print(plain.head())`;
 }
 
