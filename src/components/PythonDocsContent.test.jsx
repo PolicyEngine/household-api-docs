@@ -189,4 +189,99 @@ describe.each(SUPPORTED_COUNTRY_IDS)('%s guide regression', (id) => {
     expect(html).toContain('Dataset and model wheel hashes cover the file bytes');
     expect(html).toContain('source bytes when available');
   });
+
+  describe('guide details', () => {
+    if (id === 'us') {
+      const couple = 'marital_unit=[{"members": [0, 1]}, {"members": [2]}, {"members": [3]}]';
+      it.each([
+        ['impact', couple],
+        ['axes', couple],
+        ['variation', 'marital_unit=[{"members": [0]}, {"members": [1]}, {"members": [2]}]'],
+        ['programmatic', 'marital_unit=[{"members": [0, 1]}, *children]'],
+      ])('keeps marital unit membership and order in %s', (topic, units) => {
+        const { code } = render(topic).blocks[topic === 'impact' ? 1 : 0];
+        expect(code).toContain(units);
+        if (topic === 'programmatic') {
+          expect(code).toContain('children = [{"members": [2 + i]} for i in range(num_children)]');
+        }
+      });
+    }
+
+    it('shows the household labels and amounts', () => {
+      expect(render().blocks[1].output).toBe(id === 'us'
+        ? 'Net income: $65,249\nEITC: $5,454\nSNAP: $3,213'
+        : 'HBAI net income: £42,621\nChild benefit: £2,337\nUniversal credit: £14,662');
+      expect(render('axes').blocks[0].output).toBe(id === 'us'
+        ? 'people: 4\nmarital units: 3\n40000.0\n5454.2958984375\n65249.171875'
+        : 'people: 4\n30000.0\n14662.0205078125\n42291.01953125');
+      expect(render('outputs').blocks[0].output).toBe(id === 'us'
+        ? '50000.0\n3820.0\n5914.6513671875'
+        : '3486.0\n6283.021484375\n31322.62109375');
+      expect(render('programmatic').blocks[0].output).toBe(id === 'us'
+        ? '0 children: CTC = $0\n2 children: CTC = $4,400\n4 children: CTC = $8,800'
+        : '0 children: child benefit = £0\n2 children: child benefit = £2,337\n4 children: child benefit = £4,199');
+      expect(render('reforms').blocks[0].output).toBe(id === 'us'
+        ? 'Change in net income: $1,782' : 'Change in net income: £486');
+    });
+
+    it('shows the earnings grid in order', () => {
+      const rows = render('variation').blocks[0].output.trim().split('\n');
+      expect(rows.map(row => row.trim().replace(/\s+/g, ' '))).toEqual(id === 'us' ? [
+        'employment_income household_net_income eitc snap',
+        '0 23582.361328 0.000000 6015.0',
+        '20000 43035.183594 7316.000000 3135.0',
+        '40000 51662.859375 3923.233887 642.0',
+        '60000 59478.546875 0.000000 0.0',
+        '80000 79428.515625 0.000000 0.0',
+      ] : [
+        'employment_income hbai_household_net_income universal_credit child_benefit',
+        '0 25573.000000 22985.599609 2337.399902',
+        '10000 34298.957031 21711.558594 2337.399902',
+        '20000 37862.777344 17355.781250 2337.399902',
+        '30000 41102.777344 13395.780273 2337.399902',
+        '40000 44342.777344 9435.780273 2337.399902',
+      ]);
+    });
+
+    it('projects enrollment from the correct unit onto people', () => {
+      const { blocks } = render('impact', 'metrics');
+      const { code } = blocks.find(block => block.title === 'Person-level program enrollment');
+      const call = code.match(/map_to_entity\(([\s\S]*?)\n\)/)[1];
+      expect(call.trim().split(/,\s+/)).toEqual([
+        id === 'us' ? 'source_entity="spm_unit"' : 'source_entity="benunit"',
+        'target_entity="person"',
+        id === 'us' ? 'columns=["snap"]' : 'values=data.benunit["universal_credit"].to_numpy()',
+        'how="project",',
+      ]);
+      if (id === 'uk') {
+        expect(code).toContain('plain["universal_credit"] = data.map_to_entity(');
+        expect(code).toContain('People in benefit units receiving UC: {uc_people:,.0f}');
+        expect(code).toContain('Children in benefit units receiving UC: {uc_children:,.0f}');
+      } else {
+        expect(code).toContain('SNAP recipients: {snap_people:,.0f}');
+        expect(code).toContain('Children in SNAP units: {snap_children:,.0f}');
+      }
+    });
+
+    it('keeps the income notes beside the examples', () => {
+      expect(render().html).toContain(id === 'us'
+        ? 'Net income counts refundable credits, here including $14,003 of premium tax credit for Marketplace health coverage. It doesn’t subtract the premium.'
+        : 'HBAI net income uses its own list of income and deductions and sets negative totals to zero, while household_net_income adds benefits to market income and subtracts taxes and pension contributions.');
+    });
+
+    it('names the result attributes and setup example', () => {
+      expect(render('axes').html).toContain('result.person');
+      expect(render('outputs').html).toContain(id === 'us'
+        ? 'result.tax_unit.income_tax' : 'result.person[0].income_tax');
+      const { html, blocks } = render();
+      const bundle = blocks.find(block => block.title === 'Inspect the certified runtime bundle');
+      expect(bundle.code).toContain('dataset-backed simulation example in Datasets and setup');
+      if (id === 'us') {
+        expect(html).toContain('Married couple or unmarried person');
+        expect(html).toContain('employment_income, age, is_disabled, rent');
+        expect(html).not.toContain('state_fips, rent');
+        expect(html).toContain('the format is current and the source matches');
+      }
+    });
+  });
 });
