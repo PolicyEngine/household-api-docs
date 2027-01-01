@@ -269,6 +269,12 @@ describe.each(SUPPORTED_COUNTRY_IDS)('%s guide regression', (id) => {
         : 'HBAI net income uses its own list of income and deductions and sets negative totals to zero, while household_net_income adds benefits to market income and subtracts taxes and pension contributions.');
     });
 
+    it('says how much memory a population run takes, where it was measured', () => {
+      const { html } = render();
+      if (id === 'us') expect(html).toContain('With the whole US file, one policy took 15 to 17 GB of memory and 23 to 25 minutes on a four-core machine in our tests. Comparing two policies took up to 30 GB.');
+      else expect(html).not.toContain('GB of memory');
+    });
+
     it('names the result attributes and setup example', () => {
       expect(render('axes').html).toContain('result.person');
       expect(render('outputs').html).toContain(id === 'us'

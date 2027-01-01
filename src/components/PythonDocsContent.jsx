@@ -500,6 +500,7 @@ export default function PythonDocsContent({ country }) {
           title: `${country.adjective} dataset-backed simulation`,
           language: 'python',
           code: getPolicyengineDatasetExample(country),
+          note: isUS && 'With the whole US file, one policy took 15 to 17 GB of memory and 23 to 25 minutes on a four-core machine in our tests. Comparing two policies took up to 30 GB.',
         },
         {
           title: 'From the country package to policyengine.py',
