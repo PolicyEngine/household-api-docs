@@ -271,7 +271,7 @@ describe.each(SUPPORTED_COUNTRY_IDS)('%s guide regression', (id) => {
 
     it('says how much memory a population run takes, where it was measured', () => {
       const { html } = render();
-      if (id === 'us') expect(html).toContain('With the whole US file, one policy took 15 to 17 GB of memory and 20 to 25 minutes on a four-core machine in our tests. Comparing two policies took up to 30 GB.');
+      if (id === 'us') expect(html).toContain('With the whole US file, one policy took 15 to 17 GB of memory and 20 to 25 minutes in our tests. Comparing two policies took up to 30 GB.');
       else expect(html).not.toContain('GB of memory');
     });
 
