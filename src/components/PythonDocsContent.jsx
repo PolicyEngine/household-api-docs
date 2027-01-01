@@ -494,7 +494,7 @@ export default function PythonDocsContent({ country }) {
     setup: {
       title: 'Run a simulation on a representative dataset',
       body:
-        `For population analysis, use a Simulation with a dataset. pe.${country.id}.ensure_datasets() is the entry point: it ${isUS ? 'loads cached HDF5 datasets when present and otherwise downloads and uprates them' : 'returns one dataset for each year you request'}. Simulation.ensure() loads a cached result if available, otherwise runs and caches. pe.${country.id}.model supplies the pinned TaxBenefitModelVersion.`,
+        `For population analysis, use a Simulation with a dataset. pe.${country.id}.ensure_datasets() is the entry point: it ${isUS ? 'reuses a cached HDF5 file for each year if the format is current and the source matches, otherwise it downloads and uprates the data' : 'returns one dataset for each year you request'}. Simulation.ensure() loads a cached result if available, otherwise runs and caches. pe.${country.id}.model supplies the pinned TaxBenefitModelVersion.`,
       blocks: [
         {
           title: `${country.adjective} dataset-backed simulation`,

@@ -1471,7 +1471,7 @@ for region in ("LONDON", "NORTH_WEST"):
 }
 
 export function getPolicyengineReleaseBundleExample() {
-  return `# simulation comes from any population example on this page.
+  return `# Use simulation from the dataset-backed simulation example in Datasets and setup.
 print(simulation.release_bundle)`;
 }
 
